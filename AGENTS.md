@@ -55,8 +55,11 @@ ich Emacs unter Debian selbst baue und Rechner einrichte. Bitte auf Deutsch antw
    Betrifft es Mail, auch `EMAIL.org` anpassen, bei Elfeed das Elfeed-Handbuch,
    bei Einrichtung, Build oder Update das Installationshandbuch und `EMACS-BUILD.org`.
 5. Tangeln und testen:
-   `emacs -Q --batch --eval '(progn (require (quote org)) (org-babel-tangle-file "emacs_config.org"))'`
-   im Hauptordner des Repos. In meinem Emacs tangelt `org-auto-tangle` beim Speichern
+   `emacs -Q --batch --eval '(progn (require (quote org)) (setq org-confirm-babel-evaluate nil) (org-babel-tangle-file "emacs_config.org"))' < /dev/null`
+   im Hauptordner des Repos. Ohne `org-confirm-babel-evaluate nil` fragt Org beim
+   noweb-Block `privat` (liest die Mail-Adresse aus `privat.el`) nach und wartet
+   endlos auf eine Antwort; `< /dev/null` lässt eine unerwartete Rückfrage
+   sofort mit Fehler abbrechen statt zu hängen. In meinem Emacs tangelt `org-auto-tangle` beim Speichern
    (`#+auto_tangle: t`); deine Änderungen speichert Emacs nicht, also trotzdem
    per Batch tangeln. Neue Emacs-Lisp-Blöcke landen über die Vorgabe im Kopf
    (`header-args:emacs-lisp :tangle init.el`) in `init.el`; der Einheitlichkeit
