@@ -366,6 +366,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Diktat: =diktat.el= aus =~/git/diktat= (lokale Spracherkennung mit Parakeet), Tasten unter =C-c D=, Zustand in der Mode-Line; nur wo das Repo liegt (Abschnitt „Diktat (lokale Spracherkennung)“)
 + History: Überschrift 2026-12-08 stand am Ende der Zeile davor; Inhaltsverzeichnis um die History-Einträge ab 2026-11-30 ergänzt
 + Diktat: =C-c D c= nimmt eine Fehlerkennung in die Korrekturliste auf, =C-c D e= öffnet sie; »neuer Absatz« und »neue Zeile« werden beim Diktieren zu Umbrüchen (Abschnitt „Diktat (lokale Spracherkennung)“)
++ Diktat: Korrekturliste liegt in =~/emacs/org/diktat-korrekturen.org=, =~/.config/diktat/korrekturen.org= ist ein Link darauf
 
 * Basis
 ** Performance
@@ -4279,8 +4280,10 @@ Warum so eingestellt:
   ein Repo.
 + Korrekturliste und gesprochene Befehle (»neuer Absatz«, »neue Zeile«)
   bringt =diktat.el= selbst mit. Die Liste liegt in
-  =~/.config/diktat/korrekturen.org= (nicht im Repo, auch weil dort Namen
-  stehen können).
+  =~/emacs/org/diktat-korrekturen.org= (mit den Org-Daten gesichert und
+  abgeglichen, nicht in diesem öffentlichen Repo, auch weil dort Namen
+  stehen können); =~/.config/diktat/korrekturen.org= ist nur ein Link
+  darauf.
 
 | Taste   | Funktion                                                   |
 |---------+------------------------------------------------------------|
