@@ -34,6 +34,12 @@
   - [[#2026-11-24][2026-11-24]]
   - [[#2026-11-27][2026-11-27]]
   - [[#2026-11-28][2026-11-28]]
+  - [[#2026-11-30][2026-11-30]]
+  - [[#2026-12-01][2026-12-01]]
+  - [[#2026-12-04][2026-12-04]]
+  - [[#2026-12-06][2026-12-06]]
+  - [[#2026-12-07][2026-12-07]]
+  - [[#2026-12-08][2026-12-08]]
 - [[#basis][Basis]]
   - [[#performance][Performance]]
   - [[#custom-datei][Custom-Datei]]
@@ -110,6 +116,7 @@
   - [[#artikel-als-webclip-in-org-roam][Artikel als Webclip in Org-Roam]]
   - [[#übersicht-elfeed-summary][Übersicht (elfeed-summary)]]
   - [[#feed-status][Feed-Status]]
+- [[#diktat-lokale-spracherkennung][Diktat (lokale Spracherkennung)]]
 - [[#python][Python]]
   - [[#zeilennummern][Zeilennummern]]
 - [[#yaml][Yaml]]
@@ -190,6 +197,7 @@ Was nicht aus Debian kommt, erledigt ebenfalls =emacs-setup.sh=:
 Nicht automatisch:
 + E-Mail und Kontakte: =email-setup.sh= (siehe Abschnitt Email und =EMAIL.org=), =install= fragt danach
 + PHP: =phpactor= (über PHP Composer)
++ Diktat (nur jupiter): eigenes Repo =~/git/diktat=, Einrichtung mit dessen =install.sh= (siehe Abschnitt „Diktat (lokale Spracherkennung)“)
 + Fehlt beim Lebenslauf (=moderncv=) =fontawesome5.sty=: =texlive-fonts-extra= nachinstallieren (groß, deshalb nicht in der Liste)
 
 * History
@@ -346,7 +354,8 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + =custom.el= wird mit =lexical-binding=-Cookie angelegt, sonst warnt Emacs 31 beim Start (Abschnitt „Custom-Datei“)
 + Olivetti: Breite 100 statt 90 Zeichen (Abschnitt Org Olivetti)
 + Org-Roam: =C-c r t= fügt Tags hinzu, =C-c r T= entfernt sie (Abschnitt „Menü für Org-Roam“)
-+ Elfeed: =W= übernimmt den Artikel als Webclip-Notiz in Org-Roam, mit Feed, Erscheinungsdatum und Autor als Properties und den Tags =elfeed= und Kategorie des Feeds; Volltext von der Webseite, mit =C-u W= nur der Inhalt aus dem Feed (Abschnitt „Artikel als Webclip in Org-Roam“)** 2026-12-08
++ Elfeed: =W= übernimmt den Artikel als Webclip-Notiz in Org-Roam, mit Feed, Erscheinungsdatum und Autor als Properties und den Tags =elfeed= und Kategorie des Feeds; Volltext von der Webseite, mit =C-u W= nur der Inhalt aus dem Feed (Abschnitt „Artikel als Webclip in Org-Roam“)
+** 2026-12-08
 + Private Werte ausgelagert, damit das Repo öffentlich sein kann: Mail-Adresse, Mastodon-Konto und Upload-Ziele (Agenda-ICS, Blog, Rezepte) stehen in =~/.config/emacs/privat.el= (nicht im Repo), erzeugt aus =~/emacs/org/privat.org= (Vorlage =privat_vorlage.org=, ohne diese: =privat.el.example=) (Abschnitt „Private Werte (privat.el)“)
 + mbsync, msmtp und vdirsyncer bekommen die Adresse beim Tangeln über den noweb-Block =privat= (Abschnitt „Mail-Adresse beim Tangeln“); org-auto-tangle und Batch-Tangeln fragen dafür nicht nach
 + Standort für den Kalender (Koordinaten, Ortsname) ebenfalls in =privat.el= (Abschnitt „Standort“)
@@ -354,6 +363,8 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Config liegt jetzt im Hauptordner des Repos (=emacs_config.org=, getangelte =init.el= daneben) statt in =.config/emacs/=; =emacs-setup.sh= verlinkt nach =~/.config/emacs/=, stow wird nicht gebraucht
 + Ordner =bench/= (Messskripte und Ergebnisse zum Eingabe-Lag) entfernt, wird nicht mehr gebraucht
 + =emacs-setup.sh= tangelt =~/emacs/org/privat.org= nach =privat.el= (ohne sie: Vorlage aus dem Repo, wenn =privat.el= fehlt) und klont =~/emacs= aus demselben Verzeichnis wie =emacs_config= (Fetch-URL von =origin=)
++ Diktat: =diktat.el= aus =~/git/diktat= (lokale Spracherkennung mit Parakeet), Tasten unter =C-c D=, Zustand in der Mode-Line; nur wo das Repo liegt (Abschnitt „Diktat (lokale Spracherkennung)“)
++ History: Überschrift 2026-12-08 stand am Ende der Zeile davor; Inhaltsverzeichnis um die History-Einträge ab 2026-11-30 ergänzt
 
 * Basis
 ** Performance
@@ -4245,6 +4256,47 @@ stehen Feeds, die nichts mehr liefern, ganz vorn.
       "C-c f s" "Feed-Status"))
 #+END_SRC
 
+* Diktat (lokale Spracherkennung)
+Diktieren in Emacs, vollständig lokal: Aufnahme und Spracherkennung laufen auf
+dem Rechner, kein Audio und kein Text geht ins Netz. Die Arbeit macht der
+Dienst =diktatd= aus dem eigenen Repo =~/git/diktat= (Spracherkennung mit
+Parakeet, systemd-User-Dienst); =diktat.el= von dort schickt ihm Befehle über
+einen Unix-Socket und fügt den Text ein. Einrichtung, Konfiguration und
+Fehlersuche stehen in =~/git/diktat/README.org=.
+
+Warum so eingestellt:
++ =:if=: Das Repo und der Dienst gibt es nur auf jupiter. Auf den anderen
+  Rechnern wird der Abschnitt einfach übersprungen.
++ Kein Paketmanager: =diktat.el= ist eine einzelne Datei aus dem Repo, der
+  =load-path= reicht.
++ =C-c D= statt =C-c d= (Vorschlag im Diktat-Konzept): =C-c d p= und =C-c d s=
+  belegt schon Org-Download.
++ =diktat-mode= zeigt den Zustand in =mode-line-misc-info= an (=●Aufnahme=,
+  =●Diktat=, =…erkenne=). Dort ist er auch mit minions sichtbar.
++ Die Sicherungen des Diktatmodus (Aufnahme + Text) liegen in
+  =~/.cache/diktat/= und werden nach 14 Tagen gelöscht. Sie gehören nicht in
+  ein Repo.
+
+| Taste   | Funktion                                                   |
+|---------+------------------------------------------------------------|
+| =C-c D p= | Push-to-Talk: Aufnahme starten, nochmal: stoppen, einfügen |
+| =C-c D d= | Fortlaufendes Diktat ein/aus                               |
+| =C-c D k= | Aufnahme abbrechen                                         |
+| =C-c D f= | Audiodatei erkennen und einfügen                           |
+| =C-c D s= | Zustand des Dienstes                                       |
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package diktat
+  :if (file-exists-p "~/git/diktat/diktat.el")
+  :load-path "~/git/diktat"
+  :demand t
+  :config
+  (diktat-mode 1)
+  (keymap-global-set "C-c D" diktat-befehle-map)
+  (with-eval-after-load 'which-key
+    (which-key-add-keymap-based-replacements global-map
+      "C-c D" "Diktat")))
+#+end_src
 * Python
 ** Zeilennummern
 #+begin_src emacs-lisp :tangle "init.el"
