@@ -365,6 +365,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + =emacs-setup.sh= tangelt =~/emacs/org/privat.org= nach =privat.el= (ohne sie: Vorlage aus dem Repo, wenn =privat.el= fehlt) und klont =~/emacs= aus demselben Verzeichnis wie =emacs_config= (Fetch-URL von =origin=)
 + Diktat: =diktat.el= aus =~/git/diktat= (lokale Spracherkennung mit Parakeet), Tasten unter =C-c D=, Zustand in der Mode-Line; nur wo das Repo liegt (Abschnitt „Diktat (lokale Spracherkennung)“)
 + History: Überschrift 2026-12-08 stand am Ende der Zeile davor; Inhaltsverzeichnis um die History-Einträge ab 2026-11-30 ergänzt
++ Diktat: =C-c D c= nimmt eine Fehlerkennung in die Korrekturliste auf, =C-c D e= öffnet sie; »neuer Absatz« und »neue Zeile« werden beim Diktieren zu Umbrüchen (Abschnitt „Diktat (lokale Spracherkennung)“)
 
 * Basis
 ** Performance
@@ -4276,6 +4277,10 @@ Warum so eingestellt:
 + Die Sicherungen des Diktatmodus (Aufnahme + Text) liegen in
   =~/.cache/diktat/= und werden nach 14 Tagen gelöscht. Sie gehören nicht in
   ein Repo.
++ Korrekturliste und gesprochene Befehle (»neuer Absatz«, »neue Zeile«)
+  bringt =diktat.el= selbst mit. Die Liste liegt in
+  =~/.config/diktat/korrekturen.org= (nicht im Repo, auch weil dort Namen
+  stehen können).
 
 | Taste   | Funktion                                                   |
 |---------+------------------------------------------------------------|
@@ -4283,6 +4288,8 @@ Warum so eingestellt:
 | =C-c D d= | Fortlaufendes Diktat ein/aus                               |
 | =C-c D k= | Aufnahme abbrechen                                         |
 | =C-c D f= | Audiodatei erkennen und einfügen                           |
+| =C-c D c= | Markierte Fehlerkennung in die Korrekturliste aufnehmen    |
+| =C-c D e= | Korrekturliste bearbeiten                                  |
 | =C-c D s= | Zustand des Dienstes                                       |
 
 #+begin_src emacs-lisp :tangle "init.el"
