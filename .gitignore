@@ -1,0 +1,42 @@
+# Erzeugt beim Tangeln (Quelle: emacs_config.org)
+init.el
+*.elc
+*.eln
+
+# Editor-Reste
+*~
+\#*#
+.#*
+*.bak-*
+
+# Private Werte und Daten – gehören nach ~/.config/emacs/, nie ins Repo
+privat.el
+custom.el
+.authinfo*
+*.plstore
+*.gpg
+AGENTS.local.md
+
+# Laufzeitdateien von Emacs (falls ~/.config/emacs je ins Repo zeigt)
+elpa/
+eln-cache/
+auto-save/
+auto-save-list/
+backups/
+recentf
+savehist
+history
+places
+bookmarks
+tramp
+transient/
+url/
+var/
+projects
+eshell/
+.cache/
+.org-id-locations
+org-roam.db
+
+# Lokale Einstellungen von Claude Code
+.claude/

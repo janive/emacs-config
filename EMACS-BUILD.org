@@ -1,0 +1,133 @@
+#+TITLE: Emacs einrichten und selbst bauen (Debian)
+
+Debian 13 liefert nur Emacs 30.1. =build-emacs.sh= baut eine beliebige Emacs-Version aus dem signierten GNU-Tarball und installiert sie nach =~/.local=. apt und die Debian-Pakete bleiben dabei unberührt. =emacs-setup.sh= richtet darum herum die ganze Umgebung ein. Gedacht für mehrere Rechner: jeder baut selbst.
+
+| Datei             | Inhalt                                                          |
+|-------------------+-----------------------------------------------------------------|
+| =emacs-setup.sh=    | ganzen Rechner einrichten (=install=) oder aktualisieren (=update=) |
+| =build-emacs.sh=    | nur Emacs bauen und installieren                                |
+| =EMACS_VERSION=     | die Emacs-Version, die alle Rechner haben sollen                |
+| =debian-pakete.txt= | Debian-Pakete, die die Config braucht                           |
+| =emacs-setup.el=    | Hilfsdatei: lädt die Config im Batch, installiert Pakete        |
+
+* Neuen Rechner einrichten
+Voraussetzung: Debian 13 oder LMDE mit aktiver =deb-src=-Quelle (für =apt build-dep=, bei LMDE in der Paketquellen-Verwaltung „Quellcode-Paketquellen“ einschalten), ein SSH-Schlüssel für das NAS und =git=. Das Script im Terminal der grafischen Sitzung starten: Es erkennt daran, ob Wayland oder X11 läuft.
+#+begin_example
+git clone <nas-url>/emacs_config ~/git/emacs_config
+~/git/emacs_config/emacs-setup.sh install
+#+end_example
+Persönliche Werte (Mail-Adresse, Mastodon, Upload-Ziele) stehen in =~/.config/emacs/privat.el=, nicht im Repo. Das Script tangelt sie bei jedem Lauf aus =~/emacs/org/privat.org= (kommt per Synology Drive). Gibt es die nicht und fehlt =privat.el=, legt es sie aus =privat.el.example= an und warnt; die Werte dann eintragen und =emacs-setup.sh update= erneut starten (sonst steht =du@example.org= in den Mail-Dateien).
+Ablauf:
+1. Org-Daten in =~/emacs=: Gibt es =~/.SynologyDrive=, synchronisiert Synology Drive den Ordner zwischen den Rechnern. Git dient dort nur der Versionierung und ist nur auf einem Rechner angeschlossen. Das Script fasst die Git-Verwaltung von =~/emacs= dann nicht an: kein Klonen, kein Pull. Fehlt der Ordner, meldet es nur, dass Drive erst synchronisieren soll. Ohne Synology Drive (oder mit =EMACS_DATEN_GIT=1=) klont es =~/emacs=, falls es fehlt, und zwar aus demselben Verzeichnis wie =emacs_config= (Fetch-URL von =origin=, abweichend: =EMACS_SETUP_GIT=).
+2. Es installiert die fehlenden Pakete aus =debian-pakete.txt= (mit sudo).
+3. Es baut Emacs in der Version aus =EMACS_VERSION= mit =build-emacs.sh=, siehe unten.
+4. Es tangelt =emacs_config.org=. Das schreibt =init.el= und die Mail-Dateien (=~/.mbsyncrc=, msmtp, vdirsyncer, khard, systemd-Units, =mail-abgleich=).
+5. Es verlinkt =init.el= und =emacs_config.org= nach =~/.config/emacs/=. Liegen dort schon echte Dateien, verschiebt es sie nach =*.bak-DATUM=.
+6. Es legt =~/.local/share/applications/emacs-org-protocol.desktop= an (=emacsclient --no-wait %u=) und macht es mit =xdg-mime= zum Handler für =org-protocol:= (Webclips aus Firefox). Das =emacsclient.desktop= aus dem Build übergibt mit =%F= nur lokale Dateien und öffnete deshalb nur einen leeren Frame. Läuft auch bei =update=.
+7. Es lädt die Schrift Aporetic (feste Version, von GitHub) nach =~/.local/share/fonts=. Sie ist nicht in Debian.
+8. Es lädt die Config einmal im Batch. Dabei installiert use-package alle ELPA-Pakete, und die fehlenden Tree-sitter-Grammatiken werden gebaut. Sind =.elc=-Dateien in =elpa= mit einer anderen Emacs-Version kompiliert, kompiliert es alle Pakete neu. Danach baut es =epdfinfo= für pdf-tools.
+9. Es fragt, ob =email-setup.sh= gleich laufen soll (siehe [[file:EMAIL.org][EMAIL.org]]).
+
+Optionen:
+| Option     | Wirkung                                                      |
+|------------+--------------------------------------------------------------|
+| =-n=         | Probelauf, zeigt nur an                                      |
+| =--claude=   | Claude Code installieren, falls es fehlt                     |
+| =--lsp=      | =bash-language-server= per npm nach =~/.local= (mit nodejs, npm) |
+| =--mail=     | =email-setup.sh= ohne Rückfrage starten                        |
+| =--no-build= | Emacs nicht bauen                                            |
+
+Danach einmal neu anmelden, damit =~/.local/bin= im PATH steht, und Emacs starten.
+
+Von Hand bleibt das Lesezeichen „Webclip“ in Firefox (Abschnitt „Webclips“ in der Config).
+
+* Rechner aktualisieren
+#+begin_example
+~/git/emacs_config/emacs-setup.sh update
+#+end_example
+Es führt =git pull= in =emacs_config= aus. Kam dabei eine neue Fassung des Scripts, startet es sich neu. =~/emacs= bringt Synology Drive, dort macht das Script nichts mit Git. Nur ohne Drive führt es dort =git pull= aus. Dann installiert es neu hinzugekommene Debian-Pakete und tangelt. Es prüft die Links und installiert ELPA-Pakete, die in der Config neu sind. Emacs baut es nur, wenn =EMACS_VERSION= von der installierten Version abweicht. Die Pakete kompiliert es neu, sobald eine =.elc= nicht zur installierten Emacs-Version passt. Das gilt auch, wenn Emacs mit =build-emacs.sh= allein oder in einem abgebrochenen Lauf gebaut wurde. Einen laufenden Emacs danach neu starten.
+
+Die ELPA-Pakete selbst aktualisiert =update= nicht, dafür wie gewohnt =M-x package-upgrade-all=.
+
+* Was build-emacs.sh macht
+1. Es installiert die Build-Abhängigkeiten mit =apt-get build-dep emacs= sowie =libgccjit-N-dev= (passend zur gcc-Version), =libtree-sitter-dev= und =libsqlite3-dev=. Nur hier braucht es =sudo=. Sind Bibliotheken aus Backports installiert (z. B. =libwayland-client0= mit Mesa aus Backports), passt das =-dev=-Paket aus Trixie nicht dazu und =build-dep= scheitert an „unerfüllten Abhängigkeiten“. Das Script erkennt das per Simulation (=apt-get -s build-dep=) und holt diese =-dev=-Pakete vorher aus =<codename>-backports=.
+2. Es lädt =emacs-VERSION.tar.xz= und die =.sig= von ftp.gnu.org nach =~/src= und prüft die GPG-Signatur gegen den GNU-Keyring (=~/src/gnu-keyring.gpg=). Dabei nutzt es einen temporären GPG-Ordner, der eigene Schlüsselbund bleibt unberührt. Es akzeptiert nur Signaturen bekannter Release-Manager, sonst bricht es ab.
+3. Es entpackt nach =~/src/emacs-VERSION= und baut mit:
+   - Toolkit nach Sitzungsart (=XDG_SESSION_TYPE=), überschreibbar mit =--toolkit=pgtk|gtk3=:
+     - Wayland (z. B. Sway): =--with-pgtk=
+     - X11 (z. B. LMDE/Cinnamon): =--with-x-toolkit=gtk3 --with-xinput2=. pgtk ist unter X11 nicht empfohlen, XInput2 braucht =pixel-scroll-precision-mode=.
+     Ohne erkennbare Sitzung (z. B. per SSH) bricht es ab und verlangt =--toolkit=.
+   - =--with-native-compilation=aot= (alles beim Build nativ kompiliert)
+   - =--with-tree-sitter=, =--with-modules=, =--with-sqlite3= (für org-roam)
+   - =CFLAGS="-O2 -g3 -march=native"=
+   Nach =configure= prüft es, dass alles davon wirklich eingebaut wird (bei X11 auch GTK3 und XInput2).
+4. Es führt =make -j$(nproc)= und =make install= aus. Ziel ist =~/.local=.
+5. Es schreibt in =emacs.desktop=, =emacsclient.desktop= und die beiden =*-mail.desktop= unter =~/.local/share/applications= den absoluten Pfad (=~/.local/bin/emacs= bzw. =emacsclient=) in die Exec-Zeilen. So startet Fuzzel/Wofi immer diesen Build. Danach aktualisiert es Desktop-Datenbank und Icon-Cache.
+6. Es markiert die Bibliotheken, die der Build zur Laufzeit braucht, in apt als „manuell installiert“. Sonst würde =apt autoremove= sie nach dem Entfernen von Debians Emacs mitnehmen.
+7. Es zeigt =emacs --version=, =system-configuration-options= und ob native-comp, Tree-sitter und SQLite gehen.
+
+* Aufruf
+#+begin_example
+cd ~/git/emacs_config
+./build-emacs.sh            # Version aus EMACS_VERSION
+./build-emacs.sh 31.2       # andere Version
+./build-emacs.sh --help     # Optionen
+#+end_example
+
+Optionen:
+| Option                          | Wirkung                                                          |
+|---------------------------------+------------------------------------------------------------------|
+| =--no-deps=                       | apt-Schritt überspringen (Abhängigkeiten schon da)               |
+| =--clean=                         | Quellordner neu entpacken statt weiterverwenden                  |
+| =--lto=                           | zusätzlich Link-Time-Optimization (Build dauert deutlich länger) |
+| =--toolkit=pgtk= / =--toolkit=gtk3= | Toolkit fest wählen statt nach =XDG_SESSION_TYPE=                  |
+
+Umgebungsvariablen: =EMACS_PREFIX=, =EMACS_SRC=, =EMACS_JOBS=, =EMACS_CFLAGS=, =EMACS_TOOLKIT=, =EMACS_SIGNER_FPR= (siehe Kopf des Scripts).
+
+* Nach dem ersten Build
+1. Den laufenden Emacs beenden und neu starten. =which emacs= muss =~/.local/bin/emacs= zeigen. In der Sway-Sitzung steht =~/.local/bin= vorne im PATH, weil greetd =~/.profile= liest.
+2. Die ELPA-Pakete sind noch mit der alten Version kompiliert. =emacs-setup.sh update= erkennt das und kompiliert sie neu, alternativ einmal =M-x package-recompile-all=.
+3. =*Warnings*= und =*Messages*= durchsehen.
+4. Prüfen:
+   - =M-: (treesit-library-abi-version)= ergibt 14. Mit Debians libtree-sitter 0.22 bleibt das so, siehe Abschnitt „Tree-Sitter“ in der Config.
+   - =M-x mu4e= startet. mu4e kommt weiter aus dem Debian-Paket, siehe Abschnitt „MELPA“ in der Config.
+5. Nicht abwechselnd Debians Emacs 30 und den neuen Emacs 31 benutzen: beide teilen =~/.config/emacs/elpa=.
+
+* Unbekannter Signierer
+Bricht das Script mit „unbekannter Signierer“ ab, hat ein neuer Release-Manager signiert. Dann:
+1. Den gemeldeten Fingerabdruck mit der Release-Ankündigung vergleichen (Mailingliste info-gnu bzw. emacs-devel).
+2. Stimmt er überein, das Script so starten: =EMACS_SIGNER_FPR=<fingerabdruck> ./build-emacs.sh VERSION=.
+3. Den Fingerabdruck in =signers= im Script nachtragen und committen.
+
+Eine ungültige Signatur führt immer zum Abbruch. Der Tarball wird dann gelöscht.
+
+* Update auf eine neue Emacs-Version
+1. Auf einem Rechner =EMACS_VERSION= ändern, committen und pushen.
+2. Auf jedem Rechner =emacs-setup.sh update= ausführen. Es baut die neue Version und kompiliert die Pakete neu. Ohne das Setup-Script geht es auch mit =git pull= und =./build-emacs.sh=.
+3. =make install= überschreibt die alte Version in =~/.local/bin=. Die Lisp-Dateien liegen versioniert unter =~/.local/share/emacs/VERSION=.
+4. Den alten Ordner aufräumen, aber erst *nach* dem Update, sonst löscht es Dateien, die die neue Version auch nutzt:
+   #+begin_example
+   rm -rf ~/.local/share/emacs/ALTE-VERSION ~/.local/libexec/emacs/ALTE-VERSION \
+          ~/.local/lib/emacs/ALTE-VERSION
+   rm -f ~/.local/bin/emacs-ALTE-VERSION
+   #+end_example
+   Ein =make uninstall= im alten Quellordner bitte *nicht* verwenden, es würde auch die neuen Programme in =~/.local/bin= entfernen.
+5. Emacs neu starten. Die Pakete kompiliert =emacs-setup.sh update= von selbst neu, ohne das Script =M-x package-recompile-all= ausführen. Im neuen =eln-cache=-Unterordner entsteht der native Code von selbst, den alten Unterordner in =~/.config/emacs/eln-cache= kann man löschen.
+
+* Deinstallation
+#+begin_example
+make -C ~/src/emacs-VERSION uninstall
+cd ~/.local/share/applications
+rm -f emacs.desktop emacsclient.desktop emacs-mail.desktop emacsclient-mail.desktop
+update-desktop-database ~/.local/share/applications
+#+end_example
+Danach startet wieder Debians =/usr/bin/emacs= (falls installiert). Die Quellen in =~/src= können weg. Für =make uninstall= wird genau der Quellordner der installierten Version gebraucht, deshalb bis dahin behalten.
+
+* Debians Emacs-Pakete entfernen
+Erst, wenn der eigene Build einige Zeit problemlos läuft:
+#+begin_example
+sudo apt remove emacs-pgtk emacs-bin-common emacs-common emacs-el
+#+end_example
+- =mu4e= und =maildir-utils= bleiben erhalten, sie hängen nicht von Debians Emacs ab. Debian löscht dabei aber die kompilierte Fassung unter =/usr/share/emacs/site-lisp/elpa=. Die Config nimmt dann automatisch die Quellen aus =elpa-src=. Die laden etwas langsamer, weil sie nicht kompiliert sind.
+- Vor =apt autoremove= prüfen, dass das Script die Laufzeitbibliotheken als manuell markiert hat: =apt-mark showmanual | grep -E 'gccjit|tree-sitter'=.
+- Nicht mehr nötig sind dann Einträge wie =emacs-term.desktop= aus Debian. Sie verschwinden mit dem Paket.

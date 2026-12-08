@@ -1,0 +1,67 @@
+# Debian-Pakete für meine Emacs-Umgebung (gelesen von emacs-setup.sh).
+# Ein Paket pro Zeile, # leitet einen Kommentar ein.
+# Die Build-Abhängigkeiten für Emacs selbst holt build-emacs.sh (apt build-dep).
+
+# Grundlagen
+git
+curl
+gnupg
+rsync
+
+# GitHub (Repos sind öffentlich gespiegelt): gh für die Verwaltung,
+# gitleaks prüft vor dem Veröffentlichen auf Passwörter, Tokens, Schlüssel
+gh
+gitleaks
+
+# Suchen (consult-ripgrep, consult-fd)
+ripgrep
+fd-find
+
+# Rechtschreibung (Abschnitt Rechtschreibprüfung)
+hunspell
+hunspell-de-de
+
+# Schriften: JetBrains Mono (Code), Lato (Org-Fließtext), Noto für die
+# Schriftauswahl in Org und Emojis. Aporetic lädt emacs-setup.sh von GitHub.
+fonts-jetbrains-mono
+fonts-lato
+fonts-noto-core
+fonts-noto-color-emoji
+fontconfig
+
+# Zwischenablage und Screenshots für org-download:
+# Wayland (pgtk-Build) bzw. X11 (GTK3-Build, Screenshots mit imagemagick unten)
+wl-clipboard
+grim
+slurp
+xclip
+
+# Org: Graphen, Blog (Hugo), Lebenslauf und Briefe (moderncv, KOMA-Script)
+graphviz
+hugo
+texlive-latex-extra
+texlive-lang-german
+
+# Webclips (HTML nach Org) und Markdown-Vorschau
+pandoc
+
+# Mail und Kontakte (Einrichtung: email-setup.sh, EMAIL.org)
+isync
+mu4e
+msmtp
+vdirsyncer
+khard
+libsecret-tools
+
+# pdf-tools: Bauen von epdfinfo
+build-essential
+autoconf
+automake
+pkg-config
+libpoppler-glib-dev
+libpng-dev
+zlib1g-dev
+imagemagick
+
+# Programmieren: Python-LSP für eglot
+python3-pylsp

@@ -1,0 +1,252 @@
+#+title: E-Mail und Kontakte in Emacs
+#+author: Jan Iversen
+#+language: de
+#+STARTUP: overview
+
+Mails von mailbox.org mit mu4e lesen und schreiben, Kontakte per CardDAV abgleichen. Die eigene Adresse steht als =my/mail-adresse= in =~/.config/emacs/privat.el= (nicht im Repo, Vorlage =privat.el.example=). In den Befehlen unten steht dafür =du@example.org=.
+
+Die eigentliche Konfiguration steht in [[file:emacs_config.org::*Email][emacs_config.org, Abschnitt Email]]. Diese Datei beschreibt Einrichtung, Bedienung und Fehlersuche.
+
+* Inhalt :TOC:
+- [[#überblick][Überblick]]
+- [[#einrichtung-auf-einem-rechner][Einrichtung auf einem Rechner]]
+  - [[#anwendungspasswörter][Anwendungspasswörter]]
+- [[#bedienung][Bedienung]]
+  - [[#tasten-überall-in-emacs-c-c-m][Tasten überall in Emacs (C-c m)]]
+  - [[#mu4e][mu4e]]
+  - [[#hinweise-auf-neue-mails][Hinweise auf neue Mails]]
+  - [[#kontakte][Kontakte]]
+- [[#abgleich][Abgleich]]
+  - [[#mails][Mails]]
+  - [[#kontakte-1][Kontakte]]
+  - [[#status-ansehen][Status ansehen]]
+- [[#konfiguration-ändern][Konfiguration ändern]]
+- [[#fehlersuche][Fehlersuche]]
+  - [[#es-kommen-keine-neuen-mails][Es kommen keine neuen Mails]]
+  - [[#anmeldung-schlägt-fehl-mbsync-msmtp-oder-vdirsyncer][Anmeldung schlägt fehl (mbsync, msmtp oder vdirsyncer)]]
+  - [[#senden-schlägt-fehl][Senden schlägt fehl]]
+  - [[#gesendete-mails-erscheinen-doppelt][Gesendete Mails erscheinen doppelt]]
+  - [[#mu-meldet-dass-die-datenbank-gesperrt-ist][mu meldet, dass die Datenbank gesperrt ist]]
+  - [[#index-neu-aufbauen][Index neu aufbauen]]
+  - [[#kontakte-werden-nicht-abgeglichen][Kontakte werden nicht abgeglichen]]
+- [[#dateien-und-orte][Dateien und Orte]]
+
+* Überblick
+#+begin_example
+mailbox.org IMAP     ──mbsync──►  ~/Mail/mailbox (Maildir) ──mu index──► mu4e
+mailbox.org SMTP     ◄──msmtp───  mu4e (Versand)
+mailbox.org CardDAV  ◄vdirsyncer► ~/.local/share/contacts (vCards) ◄─khard─► Emacs
+#+end_example
+
+| Aufgabe               | Programm   | Wann                                             |
+|-----------------------+------------+--------------------------------------------------|
+| Mails abgleichen      | mbsync     | alle 5 Minuten (systemd-Timer), auch ohne Emacs  |
+| Mails durchsuchbar    | mu         | nach jedem Abgleich (über mu4e oder =mu index=)  |
+| Mails lesen/schreiben | mu4e       | in Emacs                                         |
+| Mails versenden       | msmtp      | beim Senden                                      |
+| Kontakte abgleichen   | vdirsyncer | alle 15 Minuten (systemd-Timer), auch ohne Emacs |
+| Kontakte bearbeiten   | khard      | in Emacs über khardel, oder im Terminal          |
+
+- Alle Ordner von mailbox.org werden in beide Richtungen abgeglichen. Gelesen, gelöscht, verschoben: Das sieht man auf allen Rechnern und im Webinterface.
+- Passwörter liegen im GNOME-Schlüsselbund, der beim Login entsperrt wird. Es muss nie ein Passwort eingegeben werden.
+- Die Timer laufen nur, solange ich angemeldet bin.
+
+* Einrichtung auf einem Rechner
+Voraussetzungen: Debian mit der Sway-Umgebung aus =~/git/sway= (dort wird der Schlüsselbund per PAM entsperrt), dieses Repo unter =~/git/emacs_config= und =~/.config/emacs/init.el= als Symlink auf das Repo.
+
+1. Emacs beenden.
+2. In der grafischen Sitzung (nicht per SSH) ausführen:
+   #+begin_src bash
+     cd ~/git/emacs_config && git pull
+     ./email-setup.sh -n     # Probelauf, zeigt nur an
+     ./email-setup.sh
+   #+end_src
+3. Emacs starten und mit =C-c m m= mu4e öffnen.
+
+Das Skript ist beliebig oft ausführbar und überspringt, was schon erledigt ist. Es
+- installiert fehlende Pakete (=isync mu4e msmtp vdirsyncer khard libsecret-tools=, fragt nach dem sudo-Passwort; bei der AppArmor-Frage von msmtp „Nein“ wählen),
+- fragt nach den Anwendungspasswörtern, falls sie nicht im Schlüsselbund liegen,
+- erzeugt alle Konfigurationsdateien aus der Org-Datei. Vorhandene Dateien mit anderem Inhalt sichert es als =*.bak-<datum>=,
+- macht den ersten Abgleich (ca. 2 GB, dauert eine Weile) und baut den Index auf,
+- gleicht die Kontakte ab, schaltet beide Timer ein und installiert =khardel=.
+
+** Anwendungspasswörter
+Bei mailbox.org unter Einstellungen → Sicherheit → Anwendungspasswörter. Es gibt zwei:
+
+| Zweck                | Eintrag im Schlüsselbund |
+|----------------------+--------------------------|
+| Mail (IMAP und SMTP) | =service mailbox-mail=   |
+| CalDAV/CardDAV       | =service mailbox-dav=    |
+
+Dieselben Passwörter können auf allen Rechnern genutzt werden. Ansehen und ändern geht auch in Seahorse („Passwörter und Verschlüsselung“).
+
+* Bedienung
+** Tasten überall in Emacs (C-c m)
+| Taste     | Funktion                  |
+|-----------+---------------------------|
+| =C-c m m= | mu4e öffnen               |
+| =C-c m c= | neue Mail schreiben       |
+| =C-c m u= | Mails jetzt abgleichen    |
+| =C-c m k= | Kontakte jetzt abgleichen |
+| =C-c m n= | neuen Kontakt anlegen     |
+| =C-c m e= | Kontakt bearbeiten        |
+
+** mu4e
+Die wichtigsten Tasten. Im Hauptmenü stehen alle, sonst hilft =C-h m=.
+
+| Wo           | Taste       | Funktion                                                         |
+|--------------+-------------+------------------------------------------------------------------|
+| Hauptmenü    | =j=           | zu einem Ordner springen (=i= Posteingang, =s= Gesendet, =a= Archiv …) |
+|              | =b=           | Lesezeichen (=u= ungelesen, =t= heute, =w= 7 Tage …)                   |
+|              | =s=           | suchen (z. B. =from:anna date:1m..now=)                            |
+|              | =U=           | jetzt abgleichen                                                 |
+| Mail-Liste   | =RET=         | Mail öffnen                                                      |
+|              | =r=           | archivieren (nach Jahr: =Archive/2026= …)                          |
+|              | =d=           | in den Papierkorb (bleibt dort, bis er geleert wird)             |
+|              | =m=           | in einen Ordner verschieben                                      |
+|              | =+= / =-=       | markieren (Flagge) / Markierung entfernen                        |
+|              | =!= / =?=       | als gelesen / ungelesen markieren                                |
+|              | =x=           | vorgemerkte Aktionen ausführen                                   |
+|              | =u= / =U=       | Vormerkung zurücknehmen / alle zurücknehmen                      |
+| Liste & Mail | =R= / =F=       | antworten / weiterleiten                                         |
+|              | =C=           | neue Mail                                                        |
+|              | =E=           | Entwurf weiterbearbeiten                                         |
+|              | =q=           | zurück                                                           |
+|              | =o=           | Todo im Eingangskorb anlegen, mit Link zur Mail                  |
+| Schreiben    | =TAB=         | Adresse vervollständigen (in An/Cc/Bcc)                          |
+|              | =C-c C-a=     | Anhang hinzufügen                                                |
+|              | =C-c C-m P=   | Vorschau der fertigen Mail mit Anhängen                          |
+|              | =C-c C-c=     | senden                                                           |
+|              | =C-c C-d=     | als Entwurf speichern                                            |
+|              | =C-c C-k=     | verwerfen                                                        |
+| Dired        | =C-c RET C-a= | markierte Dateien an eine Mail anhängen                          |
+
+Aktionen wie =r=, =d= und =m= werden erst vorgemerkt und mit =x= ausgeführt.
+
+Neue Mails entstehen auch außerhalb von mu4e im mu4e-Schreibfenster: =C-x m=
+überall in Emacs und =mailto:=-Links aus Firefox, Thunar usw. (=xdg-open=
+→ =emacs-open --mailto= aus =~/git/sway= → laufender Emacs). Grund:
+=mail-user-agent= ist =mu4e-user-agent= (=emacs_config.org=, Abschnitt mu4e).
+
+*** Anhänge
+- Beim Schreiben: =C-c C-a=, Datei wählen, MIME-Typ mit =RET= übernehmen, Beschreibung leer lassen, =attachment= wählen.
+- In der Mail steht dann eine Zeile =<#part … filename="…">= mit =<#/part>=. Eingepackt wird die Datei erst beim Senden. Zum Entfernen die Zeilen löschen.
+- Aus Dired: Mail offen lassen, Dateien mit =m= markieren, =C-c RET C-a=. Emacs fragt, an welche offene Mail sie kommen, ohne offene Mail wird eine neue angelegt (=emacs_config.org=, Abschnitt „Anhänge aus Dired“).
+- Dateien aus dem Dateimanager ins Schreibfenster ziehen sollte auch gehen (unter Sway noch nicht ausprobiert).
+- Vor dem Senden prüfen: =C-c C-m P= zeigt die Mail so, wie sie verschickt wird.
+
+** Hinweise auf neue Mails
+- In der Modeline steht die Zahl der ungelesenen Mails im Posteingang.
+- Bei neuen Mails kommt eine Desktop-Benachrichtigung (mako).
+- Beides bezieht sich auf das Lesezeichen „Posteingang ungelesen“.
+- mu4e startet fünf Sekunden nach Emacs von selbst im Hintergrund, man muss es dafür nicht öffnen.
+- In der Waybar (unten rechts, aus =~/git/sway=) erscheint „✉ <Anzahl>“, solange ungelesene Mails im Posteingang liegen, auch ohne laufendes Emacs. Linksklick öffnet sie in mu4e, Rechtsklick gleicht sofort ab, der Tooltip zeigt die neuesten Mails.
+
+** Kontakte
+- Beim Schreiben schlägt =TAB= in An/Cc/Bcc zuerst Kontakte aus dem Adressbuch „Kontakte“ vor, danach alle Adressen aus bisherigen Mails.
+- Hat ein Kontakt mehrere Adressen, steht jede einzeln in der Liste, daneben der Typ (privat, dienstlich, sonstige, mobil). Die bevorzugte Adresse kommt zuerst und ist mit „bevorzugt“ gekennzeichnet.
+- =C-c m n= und =C-c m e= öffnen den Kontakt als Text (YAML). Mit =C-c C-c= speichern, danach wird sofort mit mailbox.org abgeglichen.
+- Im Terminal: =khard list=, =khard show NAME=, =khard edit NAME=, =khard new=.
+
+* Abgleich
+** Mails
+Der Timer =mail-abgleich.timer= startet alle 5 Minuten =~/.local/bin/mail-abgleich=. Das Skript holt die Mails mit =mbsync -a= und aktualisiert danach den Index:
+- Emacs mit mu4e läuft: mu4e indiziert selbst (das Skript stößt es über =emacsclient= an).
+- Emacs läuft nicht: Das Skript ruft =mu index= auf.
+
+Sofort abgleichen: =C-c m u= in Emacs, =U= in mu4e, oder im Terminal:
+#+begin_src bash
+  systemctl --user start mail-abgleich.service
+#+end_src
+
+** Kontakte
+=vdirsyncer.timer= gleicht alle 15 Minuten ab. Sofort: =C-c m k= oder =vdirsyncer sync=.
+
+Bei mailbox.org gibt es drei Adressbücher. Alle werden abgeglichen, khard und die Vervollständigung nutzen nur „Kontakte“:
+
+| Ordner unter =~/.local/share/contacts/= | Adressbuch          |
+|-----------------------------------------+---------------------|
+| =32=                                    | Kontakte            |
+| =41=                                    | Gesammelte Adressen |
+| =6=                                     | Globales Adressbuch |
+
+Wurde ein Kontakt auf beiden Seiten geändert, gewinnt die Fassung von mailbox.org.
+
+** Status ansehen
+#+begin_src bash
+  systemctl --user list-timers mail-abgleich.timer vdirsyncer.timer
+  journalctl --user -u mail-abgleich.service -n 20
+  journalctl --user -u vdirsyncer.service -n 20
+#+end_src
+
+* Konfiguration ändern
+Die Dateien unter =~/= (=~/.mbsyncrc=, =~/.config/msmtp/config= usw.) werden aus =emacs_config.org= erzeugt. *Nicht direkt bearbeiten*, sonst geht die Änderung beim nächsten Tangeln verloren.
+
+1. Den passenden Block in [[file:emacs_config.org::*Email][emacs_config.org, Abschnitt Email]] ändern.
+2. Tangeln: in Emacs =C-c C-v t=, oder =./email-setup.sh= erneut ausführen (sichert vorher abweichende Dateien).
+3. Bei Änderungen an den Timern: =systemctl --user daemon-reload=.
+4. Auf den anderen Rechnern: =git pull= und =./email-setup.sh=.
+
+Neue Ordner bei mailbox.org werden automatisch mit abgeglichen. Ein neues Adressbuch braucht einmal =vdirsyncer discover=.
+
+* Fehlersuche
+** Es kommen keine neuen Mails
+1. Läuft der Timer? =systemctl --user list-timers mail-abgleich.timer=
+2. Was sagt das Protokoll? =journalctl --user -u mail-abgleich.service -n 20=
+3. Von Hand testen: =mbsync -a=. Eine Zeile wie =Channels: 1 Boxes: 27 Far: … Near: …= heißt: alles in Ordnung.
+
+** Anmeldung schlägt fehl (mbsync, msmtp oder vdirsyncer)
+- Ist das Passwort im Schlüsselbund?
+  #+begin_src bash
+    secret-tool lookup service mailbox-mail user du@example.org >/dev/null && echo ok
+    secret-tool lookup service mailbox-dav user du@example.org >/dev/null && echo ok
+  #+end_src
+- Wurde das Anwendungspasswort bei mailbox.org gelöscht oder geändert? Neues anlegen und speichern (überschreibt den alten Eintrag):
+  #+begin_src bash
+    secret-tool store --label="mailbox.org Mail" service mailbox-mail user du@example.org
+    secret-tool store --label="mailbox.org CardDAV" service mailbox-dav user du@example.org
+  #+end_src
+- Per SSH oder ohne grafische Sitzung ist der Schlüsselbund gesperrt. Dann schlägt der Abgleich fehl, das ist erwartet.
+
+** Senden schlägt fehl
+- Protokoll: =~/.cache/msmtp.log=
+- Verbindung testen: =msmtp --serverinfo -a mailbox=
+- Testmail aus dem Terminal:
+  #+begin_src bash
+    printf 'Subject: Test\n\nTest\n' | msmtp du@example.org
+  #+end_src
+
+** Gesendete Mails erscheinen doppelt
+Dann legt mailbox.org selbst eine Kopie in „Sent“ ab. In der Org-Datei =mu4e-sent-messages-behavior= von ='sent= auf ='delete= stellen und tangeln.
+
+** mu meldet, dass die Datenbank gesperrt ist
+Es darf immer nur ein Emacs mit mu4e laufen, weil =mu server= die Datenbank sperrt. Zweites Emacs schließen. Im Terminal funktionieren =mu find= und =mu index= nur, wenn mu4e nicht läuft.
+
+** Index neu aufbauen
+Wenn mu4e Mails nicht findet, die im Maildir liegen. Emacs vorher beenden.
+#+begin_src bash
+  mu init --reinit
+  mu index
+#+end_src
+
+** Kontakte werden nicht abgeglichen
+- =journalctl --user -u vdirsyncer.service -n 20=
+- Von Hand: =vdirsyncer sync=
+- Nach Änderungen an Adressbüchern bei mailbox.org: =vdirsyncer discover=, danach =vdirsyncer sync=.
+
+* Dateien und Orte
+| Datei / Ordner                                     | Inhalt                                |
+|----------------------------------------------------+---------------------------------------|
+| =emacs_config.org= (Abschnitt Email)               | Quelle der ganzen Konfiguration       |
+| =email-setup.sh=                                   | Einrichtung auf einem Rechner         |
+| =~/.mbsyncrc=                                      | mbsync (IMAP)                         |
+| =~/.config/msmtp/config=                           | msmtp (Versand)                       |
+| =~/.config/vdirsyncer/config=                      | vdirsyncer (CardDAV)                  |
+| =~/.config/khard/khard.conf=                       | khard (Adressbuch)                    |
+| =~/.local/bin/mail-abgleich=                       | Abgleich-Skript für den Timer         |
+| =~/.config/systemd/user/mail-abgleich.*=           | Timer und Dienst für den Mailabgleich |
+| =~/Mail/mailbox/=                                  | alle Mails (Maildir)                  |
+| =~/.cache/mu/=                                     | mu-Datenbank (Index)                  |
+| =~/.local/share/contacts/=                         | Kontakte (vCards)                     |
+| =~/.local/share/vdirsyncer/status/=                | Abgleichstatus von vdirsyncer         |
+| =~/.cache/msmtp.log=                               | Versandprotokoll                      |

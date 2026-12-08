@@ -1,0 +1,19 @@
+;;; privat.el --- persönliche Werte, nicht im Repo  -*- lexical-binding: t; -*-
+;;
+;; Nach ~/.config/emacs/privat.el kopieren und ausfüllen (oder, wie bei mir,
+;; aus ~/emacs/org/privat.org tangeln, siehe emacs-setup.sh). Wird von init.el
+;; geladen und beim Tangeln gelesen (Abschnitt „Private Werte“ in
+;; emacs_config.org). Werte, die man nicht braucht, auf nil lassen.
+
+(setq my/mail-adresse      "du@example.org"
+      ;; Mastodon: Instanz und Benutzername ohne @
+      my/mastodon-instanz  "https://mastodon.example"
+      my/mastodon-benutzer "name"
+      ;; Upload-Ziele (scp/rsync), nil = kein Upload
+      my/agenda-ics-ziel   nil   ; "benutzer@server.example:/var/www/ics/agenda.ics"
+      my/blog-ziel         nil   ; "benutzer@server.example:/var/www/blog/public/"
+      my/rezepte-ziel      nil   ; "benutzer@pi.example:/pfad/rezepte/"
+      ;; Standort für den Kalender (Sonnenauf-/-untergang), nil = Emacs-Vorgabe
+      my/standort-breite   nil   ; 52.5
+      my/standort-laenge   nil   ; 13.4
+      my/standort-name     nil)  ; "Berlin, DE"
