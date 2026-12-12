@@ -40,6 +40,7 @@
   - [[#2026-12-06][2026-12-06]]
   - [[#2026-12-07][2026-12-07]]
   - [[#2026-12-08][2026-12-08]]
+  - [[#2026-12-12][2026-12-12]]
 - [[#basis][Basis]]
   - [[#performance][Performance]]
   - [[#custom-datei][Custom-Datei]]
@@ -367,6 +368,8 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + History: Überschrift 2026-12-08 stand am Ende der Zeile davor; Inhaltsverzeichnis um die History-Einträge ab 2026-11-30 ergänzt
 + Diktat: =C-c D c= nimmt eine Fehlerkennung in die Korrekturliste auf, =C-c D e= öffnet sie; »neuer Absatz« und »neue Zeile« werden beim Diktieren zu Umbrüchen (Abschnitt „Diktat (lokale Spracherkennung)“)
 + Diktat: Korrekturliste liegt in =~/emacs/org/diktat-korrekturen.org=, =~/.config/diktat/korrekturen.org= ist ein Link darauf
+** 2026-12-12
++ Grundschrift von 11 auf 12 pt vergrößert (=:height 120=, Abschnitt „Größe der Schriften global vergrößern“)
 
 * Basis
 ** Performance
@@ -1067,7 +1070,7 @@ von Emacs, und =M-x sunrise-sunset= fragt nach dem Ort.
 ** Größe der Schriften global vergrößern
 Ich habe schlechte Augen. Daher mag ich gerne etwas größere Schrift :-)
 #+begin_src emacs-lisp :tangle "init.el"
-  (set-face-attribute 'default nil :height 110)
+  (set-face-attribute 'default nil :height 120)
 #+end_src
 
 ** Which-Key aktivieren
