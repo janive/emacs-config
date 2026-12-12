@@ -377,6 +377,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Wetter: Wetterlage, Tag/Nacht und Himmelsrichtungen auf Deutsch, „(iso8601)“ und „(wmo code)“ nicht mehr in den Spaltenköpfen
 + Wetter: =C-c w h= zeigt 48 Stunden ab der aktuellen Stunde (=forecast_hours=) statt heute und morgen ab Mitternacht; biome-Tabellen heißen nach Ort und Zeitraum statt =*biome-grid*=
 + Wetter: Datum deutsch mit Wochentag („Sa 12.12. 14:00“, =biome-grid-date-format=, =biome-grid-datetime-format=)
++ Wetter: Sonnenauf- und -untergang nur mit Uhrzeit
 
 * Basis
 ** Performance
@@ -3153,7 +3154,7 @@ UTC.
 Die Tabelle ist eingedeutscht: Spaltenköpfe
 (=biome-query-override-column-names=), Wetterlage (=biome-grid-wmo-codes=),
 Tag/Nacht, Himmelsrichtungen (O statt E) und Datum mit Wochentag
-(„Sa 12.12. 14:00“). Die Einheiten „iso8601“ und
+(„Sa 12.12. 14:00“); bei Sonnenauf- und -untergang nur die Uhrzeit. Die Einheiten „iso8601“ und
 „wmo code“ fallen aus den Köpfen weg. Das Menü selbst bleibt englisch, seine
 Beschriftung kommt fest aus biome.
 
@@ -3298,6 +3299,22 @@ Orten.
                               (nth 2 spalte)))
                       biome-grid--columns-display))))
     (advice-add 'biome-grid--set-list :after #'my/biome-einheiten-ausblenden)
+
+    ;; Sonnenauf- und -untergang: das Datum steht schon in der Zeile, die
+    ;; Uhrzeit reicht. biome kennt nur ein Format für alle Zeitspalten,
+    ;; daher hier nachträglich kürzen (läuft nach dem Umbenennen oben).
+    (defun my/biome-sonne-nur-uhrzeit (&rest _)
+      (seq-do-indexed
+       (lambda (spalte i)
+         (when (member (car spalte) '("Sonnenaufgang" "Sonnenuntergang"))
+           (dolist (zeile tabulated-list-entries)
+             (let ((wert (aref (cadr zeile) i)))
+               (when (and (stringp wert)
+                          (string-match "[0-9][0-9]:[0-9][0-9]\\'" wert))
+                 (aset (cadr zeile) i (match-string 0 wert)))))
+           (setf (nth 1 spalte) (length (car spalte)))))
+       tabulated-list-format))
+    (advice-add 'biome-grid--set-list :after #'my/biome-sonne-nur-uhrzeit)
 
     ;; biome nennt jede Tabelle nur *biome-grid*, und die Abfrage kennt
     ;; nur Koordinaten. Den Ortsnamen über die gespeicherten Orte
