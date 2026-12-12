@@ -373,6 +373,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Grundschrift von 11 auf 12 pt vergrößert (=:height 120=, Abschnitt „Größe der Schriften global vergrößern“)
 + =my-org-schrift-mode=: Tabellen mit =code=-Zellen verrutschten, weil sich die relativen Größen von =org-verbatim= und =org-formula= multiplizierten; Monospace-Faces bekommen jetzt eine feste Größe, die beim Zoomen (=C-x C-+=) neu berechnet wird (Abschnitt „Schriften in Org“)
 + Wetter mit biome (Open-Meteo, ohne API-Schlüssel) für den Ort aus =privat.el=: =C-c w h= stündlich, =C-c w d= 7 Tage, =C-c w w= biome-Menü, =C-c w r= letzte Abfrage (Abschnitt „Wetter (biome)“)
++ Wetter: deutsche Spaltenköpfe in der biome-Tabelle (Abschnitt „Wetter (biome)“)
 
 * Basis
 ** Performance
@@ -3146,6 +3147,10 @@ Varianten.
 Die Zeitzone muss mitgeschickt werden, sonst liefert Open-Meteo die Stunden in
 UTC.
 
+Die Spaltenköpfe der Tabelle sind eingedeutscht
+(=biome-query-override-column-names=). Das Menü selbst bleibt englisch, seine
+Beschriftung kommt fest aus biome.
+
 #+begin_src emacs-lisp :tangle "init.el"
   (use-package biome
     :ensure t
@@ -3157,7 +3162,65 @@ UTC.
     (biome-query-coords
      (when (and my/standort-breite my/standort-laenge)
        `((,(or my/standort-name "Zuhause")
-          ,my/standort-breite ,my/standort-laenge)))))
+          ,my/standort-breite ,my/standort-laenge))))
+    ;; Spaltenköpfe der Ergebnistabelle auf Deutsch. biome hängt die
+    ;; Einheit selbst an („Temperatur (°C)“), daher kurze Namen. Gilt
+    ;; für alle Abfragen; Variablen, die hier fehlen, bleiben englisch.
+    (biome-query-override-column-names
+     '(("time" . "Zeit")
+       ;; stündlich
+       ("temperature_2m" . "Temperatur")
+       ("apparent_temperature" . "Gefühlt")
+       ("relative_humidity_2m" . "Luftfeuchte")
+       ("dew_point_2m" . "Taupunkt")
+       ("precipitation_probability" . "Regenwahrsch.")
+       ("precipitation" . "Niederschlag")
+       ("rain" . "Regen")
+       ("showers" . "Schauer")
+       ("snowfall" . "Schneefall")
+       ("snow_depth" . "Schneehöhe")
+       ("weather_code" . "Wetter")
+       ("pressure_msl" . "Luftdruck")
+       ("surface_pressure" . "Luftdruck (Boden)")
+       ("cloud_cover" . "Bewölkung")
+       ("cloud_cover_low" . "Wolken tief")
+       ("cloud_cover_mid" . "Wolken mittel")
+       ("cloud_cover_high" . "Wolken hoch")
+       ("visibility" . "Sicht")
+       ("wind_speed_10m" . "Wind")
+       ("wind_direction_10m" . "Windrichtung")
+       ("wind_gusts_10m" . "Böen")
+       ("is_day" . "Tag/Nacht")
+       ("sunshine_duration" . "Sonnenschein")
+       ("uv_index" . "UV-Index")
+       ;; täglich
+       ("temperature_2m_max" . "Höchstwert")
+       ("temperature_2m_min" . "Tiefstwert")
+       ("apparent_temperature_max" . "Gefühlt max.")
+       ("apparent_temperature_min" . "Gefühlt min.")
+       ("sunrise" . "Sonnenaufgang")
+       ("sunset" . "Sonnenuntergang")
+       ("daylight_duration" . "Tageslänge")
+       ("uv_index_max" . "UV-Index max.")
+       ("precipitation_sum" . "Niederschlag")
+       ("rain_sum" . "Regen")
+       ("showers_sum" . "Schauer")
+       ("snowfall_sum" . "Schneefall")
+       ("precipitation_hours" . "Regenstunden")
+       ("precipitation_probability_max" . "Regenwahrsch.")
+       ("wind_speed_10m_max" . "Wind max.")
+       ("wind_gusts_10m_max" . "Böen max.")
+       ("wind_direction_10m_dominant" . "Windrichtung")
+       ;; Luftqualität und Pollen
+       ("european_aqi" . "Luftqualität (EU)")
+       ("pm10" . "Feinstaub PM10")
+       ("pm2_5" . "Feinstaub PM2,5")
+       ("alder_pollen" . "Erle")
+       ("birch_pollen" . "Birke")
+       ("grass_pollen" . "Gräser")
+       ("mugwort_pollen" . "Beifuß")
+       ("olive_pollen" . "Olive")
+       ("ragweed_pollen" . "Ambrosia"))))
 
   (defun my/wetter--abfragen (gruppe felder tage)
     "Open-Meteo-Vorhersage für den eigenen Ort direkt abfragen.
