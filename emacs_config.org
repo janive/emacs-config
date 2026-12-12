@@ -374,6 +374,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + =my-org-schrift-mode=: Tabellen mit =code=-Zellen verrutschten, weil sich die relativen Größen von =org-verbatim= und =org-formula= multiplizierten; Monospace-Faces bekommen jetzt eine feste Größe, die beim Zoomen (=C-x C-+=) neu berechnet wird (Abschnitt „Schriften in Org“)
 + Wetter mit biome (Open-Meteo, ohne API-Schlüssel) für den Ort aus =privat.el=: =C-c w h= stündlich, =C-c w d= 7 Tage, =C-c w w= biome-Menü, =C-c w r= letzte Abfrage (Abschnitt „Wetter (biome)“)
 + Wetter: deutsche Spaltenköpfe in der biome-Tabelle (Abschnitt „Wetter (biome)“)
++ Wetter: Wetterlage, Tag/Nacht und Himmelsrichtungen auf Deutsch, „(iso8601)“ und „(wmo code)“ nicht mehr in den Spaltenköpfen
 
 * Basis
 ** Performance
@@ -3147,8 +3148,10 @@ Varianten.
 Die Zeitzone muss mitgeschickt werden, sonst liefert Open-Meteo die Stunden in
 UTC.
 
-Die Spaltenköpfe der Tabelle sind eingedeutscht
-(=biome-query-override-column-names=). Das Menü selbst bleibt englisch, seine
+Die Tabelle ist eingedeutscht: Spaltenköpfe
+(=biome-query-override-column-names=), Wetterlage (=biome-grid-wmo-codes=),
+Tag/Nacht und Himmelsrichtungen (O statt E). Die Einheiten „iso8601“ und
+„wmo code“ fallen aus den Köpfen weg. Das Menü selbst bleibt englisch, seine
 Beschriftung kommt fest aus biome.
 
 #+begin_src emacs-lisp :tangle "init.el"
@@ -3220,7 +3223,67 @@ Beschriftung kommt fest aus biome.
        ("grass_pollen" . "Gräser")
        ("mugwort_pollen" . "Beifuß")
        ("olive_pollen" . "Olive")
-       ("ragweed_pollen" . "Ambrosia"))))
+       ("ragweed_pollen" . "Ambrosia")))
+    ;; Wetterlage als Text auf Deutsch (Codes und Symbole wie bei biome,
+    ;; Bezeichnungen nach der Open-Meteo-Doku: 57 heißt dort „dense“,
+    ;; 85/86 sind Schneeschauer).
+    (biome-grid-wmo-codes
+     '((0 "☀️" "Klar")
+       (1 "🌤️" "Überwiegend klar")
+       (2 "🌥️" "Teils bewölkt")
+       (3 "☁️" "Bedeckt")
+       (45 "🌫️" "Nebel")
+       (48 "🌫️" "Nebel mit Reif")
+       (51 "💧" "Nieselregen (leicht)")
+       (53 "💧" "Nieselregen (mäßig)")
+       (55 "💧" "Nieselregen (stark)")
+       (56 "🧊" "Gefrierender Niesel (leicht)")
+       (57 "🧊" "Gefrierender Niesel (stark)")
+       (61 "🌧️" "Regen (leicht)")
+       (63 "🌧️" "Regen (mäßig)")
+       (65 "🌧️" "Regen (stark)")
+       (66 "🧊" "Gefrierender Regen (leicht)")
+       (67 "🧊" "Gefrierender Regen (stark)")
+       (71 "🌨️" "Schnee (leicht)")
+       (73 "🌨️" "Schnee (mäßig)")
+       (75 "🌨️" "Schnee (stark)")
+       (77 "🌨️" "Schneegriesel")
+       (80 "🌧️" "Regenschauer (leicht)")
+       (81 "🌧️" "Regenschauer (mäßig)")
+       (82 "🌧️" "Regenschauer (heftig)")
+       (85 "🌨️" "Schneeschauer (leicht)")
+       (86 "🌨️" "Schneeschauer (stark)")
+       (95 "⛈️" "Gewitter")
+       (96 "⛈️" "Gewitter mit Hagel (leicht)")
+       (99 "⛈️" "Gewitter mit Hagel (stark)")))
+    (biome-grid-is-day-format '("🌙 Nacht" "☀️ Tag"))
+    ;; Himmelsrichtungen mit O statt E
+    (biome-grid-directions
+     '((0 "↑ N") (22.5 "↑ NNO") (45 "↗ NO") (67.5 "↗ ONO")
+       (90 "→ O") (112.5 "→ OSO") (135 "↘ SO") (157.5 "↘ SSO")
+       (180 "↓ S") (202.5 "↓ SSW") (225 "↙ SW") (247.5 "↙ WSW")
+       (270 "← W") (292.5 "← WNW") (315 "↖ NW") (337.5 "↖ NNW")
+       (360 "↑ N")))
+    :config
+    ;; biome hängt jede Einheit aus der API an den Spaltenkopf, auch
+    ;; „(iso8601)“ bei Zeiten und „(wmo code)“ bei der Wetterlage. In den
+    ;; Daten dürfen die beiden nicht fehlen, daran erkennt biome, dass es
+    ;; Datum bzw. Symbol und Text anzeigen soll. Deshalb erst nach dem
+    ;; Aufbau der Tabelle aus den Köpfen (und dem Spaltenmenü c) streichen.
+    (defun my/biome-einheiten-ausblenden (&rest _)
+      (let ((weg (lambda (name)
+                   (replace-regexp-in-string
+                    " (\\(?:iso8601\\|wmo code\\))\\'" "" name))))
+        (setq tabulated-list-format
+              (vconcat (mapcar (lambda (spalte)
+                                 (cons (funcall weg (car spalte)) (cdr spalte)))
+                               tabulated-list-format)))
+        (setq biome-grid--columns-display
+              (mapcar (lambda (spalte)
+                        (list (nth 0 spalte) (funcall weg (nth 1 spalte))
+                              (nth 2 spalte)))
+                      biome-grid--columns-display))))
+    (advice-add 'biome-grid--set-list :after #'my/biome-einheiten-ausblenden))
 
   (defun my/wetter--abfragen (gruppe felder tage)
     "Open-Meteo-Vorhersage für den eigenen Ort direkt abfragen.
