@@ -376,6 +376,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Wetter: deutsche Spaltenköpfe in der biome-Tabelle (Abschnitt „Wetter (biome)“)
 + Wetter: Wetterlage, Tag/Nacht und Himmelsrichtungen auf Deutsch, „(iso8601)“ und „(wmo code)“ nicht mehr in den Spaltenköpfen
 + Wetter: =C-c w h= zeigt 48 Stunden ab der aktuellen Stunde (=forecast_hours=) statt heute und morgen ab Mitternacht; biome-Tabellen heißen nach Ort und Zeitraum statt =*biome-grid*=
++ Wetter: Datum deutsch mit Wochentag („Sa 12.12. 14:00“, =biome-grid-date-format=, =biome-grid-datetime-format=)
 
 * Basis
 ** Performance
@@ -3151,7 +3152,8 @@ UTC.
 
 Die Tabelle ist eingedeutscht: Spaltenköpfe
 (=biome-query-override-column-names=), Wetterlage (=biome-grid-wmo-codes=),
-Tag/Nacht und Himmelsrichtungen (O statt E). Die Einheiten „iso8601“ und
+Tag/Nacht, Himmelsrichtungen (O statt E) und Datum mit Wochentag
+(„Sa 12.12. 14:00“). Die Einheiten „iso8601“ und
 „wmo code“ fallen aus den Köpfen weg. Das Menü selbst bleibt englisch, seine
 Beschriftung kommt fest aus biome.
 
@@ -3262,6 +3264,13 @@ Orten.
        (96 "⛈️" "Gewitter mit Hagel (leicht)")
        (99 "⛈️" "Gewitter mit Hagel (stark)")))
     (biome-grid-is-day-format '("🌙 Nacht" "☀️ Tag"))
+    ;; Deutsches Datum mit Wochentag („Sa 12.12.2026“, „Sa 12.12. 14:00“).
+    ;; %a richtet sich nach der Locale (LC_TIME=de_DE.UTF-8). Die Uhrzeit
+    ;; muss am Ende stehen: biome sucht die aktuelle Stunde, indem es die
+    ;; letzten drei Zeichen („:MM“) abschneidet. Bei Uhrzeiten ohne Jahr,
+    ;; das hält die Spalte schmal.
+    (biome-grid-date-format "%a %d.%m.%Y")
+    (biome-grid-datetime-format "%a %d.%m. %H:%M")
     ;; Himmelsrichtungen mit O statt E
     (biome-grid-directions
      '((0 "↑ N") (22.5 "↑ NNO") (45 "↗ NO") (67.5 "↗ ONO")
