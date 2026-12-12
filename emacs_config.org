@@ -370,6 +370,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Diktat: Korrekturliste liegt in =~/emacs/org/diktat-korrekturen.org=, =~/.config/diktat/korrekturen.org= ist ein Link darauf
 ** 2026-12-12
 + Grundschrift von 11 auf 12 pt vergrößert (=:height 120=, Abschnitt „Größe der Schriften global vergrößern“)
++ =my-org-schrift-mode=: Tabellen mit =code=-Zellen verrutschten, weil sich die relativen Größen von =org-verbatim= und =org-formula= multiplizierten; Monospace-Faces bekommen jetzt eine feste Größe, die beim Zoomen (=C-x C-+=) neu berechnet wird (Abschnitt „Schriften in Org“)
 
 * Basis
 ** Performance
@@ -1503,14 +1504,22 @@ eintragen.
       ;; Schrift, die würde sonst durchscheinen.
       (dolist (f '(org-quote org-verse))
         (push (face-remap-add-relative f text) my-org-schrift--cookies))
-      ;; Monospace-Faces gegen die vergrößerte Grundschrift zurückrechnen,
-      ;; damit Code und Tabellen genau `my-org-schrift-mono-groesse' haben.
-      (dolist (f my-org-schrift-feste-faces)
-        (push (face-remap-add-relative
-               f `(:family ,mono :width normal
-                   :height ,(/ my-org-schrift-mono-groesse
-                               my-org-schrift-groesse)))
-              my-org-schrift--cookies))
+      ;; Monospace-Faces bekommen eine feste Größe, keinen Faktor:
+      ;; Relative Größen multipliziert Emacs, wenn eine Stelle mehrere
+      ;; dieser Faces trägt. =code= in einer Tabellenzelle hat z. B.
+      ;; `org-verbatim' und `org-formula', wurde also zweimal verkleinert
+      ;; und Tabellen verrutschten. Mit dem Zoom (`text-scale-mode')
+      ;; mitwachsen lassen, siehe Hook unten.
+      (let ((hoehe (round (* my-org-schrift-mono-groesse
+                             (face-attribute 'default :height)
+                             (if (bound-and-true-p text-scale-mode)
+                                 (expt text-scale-mode-step
+                                       text-scale-mode-amount)
+                               1)))))
+        (dolist (f my-org-schrift-feste-faces)
+          (push (face-remap-add-relative
+                 f `(:family ,mono :width normal :height ,hoehe))
+                my-org-schrift--cookies)))
       (push (face-remap-add-relative 'org-document-title
                                      `(:height ,(nth 0 groessen)))
             my-org-schrift--cookies)
@@ -1527,6 +1536,12 @@ eintragen.
     (if my-org-schrift-mode
         (my-org-schrift--anwenden)
       (my-org-schrift--entfernen)))
+
+  (defun my-org-schrift--zoom ()
+    "Feste Monospace-Größe nach `C-x C-+' / `C-x C--' neu berechnen."
+    (when my-org-schrift-mode
+      (my-org-schrift--anwenden)))
+  (add-hook 'text-scale-mode-hook #'my-org-schrift--zoom)
 
   (defun my-org-schrift--ueberall-anwenden ()
     "Schrift in allen Puffern mit aktivem Modus neu setzen."
