@@ -375,6 +375,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Wetter mit biome (Open-Meteo, ohne API-Schlüssel) für den Ort aus =privat.el=: =C-c w h= stündlich, =C-c w d= 7 Tage, =C-c w w= biome-Menü, =C-c w r= letzte Abfrage (Abschnitt „Wetter (biome)“)
 + Wetter: deutsche Spaltenköpfe in der biome-Tabelle (Abschnitt „Wetter (biome)“)
 + Wetter: Wetterlage, Tag/Nacht und Himmelsrichtungen auf Deutsch, „(iso8601)“ und „(wmo code)“ nicht mehr in den Spaltenköpfen
++ Wetter: =C-c w h= zeigt 48 Stunden ab der aktuellen Stunde (=forecast_hours=) statt heute und morgen ab Mitternacht; biome-Tabellen heißen nach Ort und Zeitraum statt =*biome-grid*=
 
 * Basis
 ** Performance
@@ -3136,7 +3137,7 @@ So steht keine Koordinate im öffentlichen Repo.
 
 | Taste     | Funktion                                                         |
 |-----------+------------------------------------------------------------------|
-| =C-c w h= | heute und morgen stündlich (Temperatur, Regen, Wind, Wetterlage) |
+| =C-c w h= | 48 Stunden ab jetzt (Temperatur, Regen, Wind, Wetterlage)        |
 | =C-c w d= | die nächsten 7 Tage (Höchst-/Tiefstwerte, Regen, Sonne, UV)      |
 | =C-c w w= | biome-Menü: alle Daten, andere Orte, Luftqualität, Historie      |
 | =C-c w r= | letzte Abfrage im Menü wieder öffnen                             |
@@ -3153,6 +3154,10 @@ Die Tabelle ist eingedeutscht: Spaltenköpfe
 Tag/Nacht und Himmelsrichtungen (O statt E). Die Einheiten „iso8601“ und
 „wmo code“ fallen aus den Köpfen weg. Das Menü selbst bleibt englisch, seine
 Beschriftung kommt fest aus biome.
+
+Die Tabellen heißen nach Ort und Zeitraum, z. B. =*Wetter: Berlin, DE
+(stündlich)*=; den Namen sucht Emacs über die Koordinaten in den gespeicherten
+Orten.
 
 #+begin_src emacs-lisp :tangle "init.el"
   (use-package biome
@@ -3283,12 +3288,45 @@ Beschriftung kommt fest aus biome.
                         (list (nth 0 spalte) (funcall weg (nth 1 spalte))
                               (nth 2 spalte)))
                       biome-grid--columns-display))))
-    (advice-add 'biome-grid--set-list :after #'my/biome-einheiten-ausblenden))
+    (advice-add 'biome-grid--set-list :after #'my/biome-einheiten-ausblenden)
 
-  (defun my/wetter--abfragen (gruppe felder tage)
+    ;; biome nennt jede Tabelle nur *biome-grid*, und die Abfrage kennt
+    ;; nur Koordinaten. Den Ortsnamen über die gespeicherten Orte
+    ;; (biome-query-coords) suchen, damit Modeline und C-x b zeigen, für
+    ;; welchen Ort und Zeitraum die Tabelle gilt. Unbekannte Orte
+    ;; erscheinen mit ihren Koordinaten.
+    (defun my/biome-puffer-benennen ()
+      (let* ((abfrage biome-grid--current-query)
+             (params (alist-get :params abfrage))
+             (breite (cdr (assoc "latitude" params)))
+             (laenge (cdr (assoc "longitude" params)))
+             (ort (cond
+                   ((not (and (numberp breite) (numberp laenge))) "?")
+                   ((car (seq-find
+                          (lambda (o)
+                            (and (< (abs (- (nth 1 o) breite)) 0.001)
+                                 (< (abs (- (nth 2 o) laenge)) 0.001)))
+                          biome-query-coords)))
+                   (t (format "%.2f, %.2f" breite laenge))))
+             (gruppe (alist-get :group abfrage))
+             (tage (cdr (assoc "forecast_days" params)))
+             (zeitraum (cond ((equal gruppe "hourly") "stündlich")
+                             ((and (equal gruppe "daily") tage)
+                              (format "%s Tage" tage))
+                             ((equal gruppe "daily") "täglich")
+                             (t gruppe)))
+             ;; Andere Dienste als die Vorhersage (Luftqualität, Historie …)
+             ;; mit ihrem Namen aus biome
+             (dienst (unless (equal (alist-get :name abfrage) "Weather Forecast")
+                       (concat (alist-get :name abfrage) ", "))))
+        (rename-buffer (format "*Wetter: %s (%s%s)*" ort (or dienst "") zeitraum)
+                       t)))
+    (add-hook 'biome-grid-mode-hook #'my/biome-puffer-benennen))
+
+  (defun my/wetter--abfragen (gruppe felder zeitraum)
     "Open-Meteo-Vorhersage für den eigenen Ort direkt abfragen.
 GRUPPE ist \"hourly\" oder \"daily\", FELDER die Open-Meteo-Variablen,
-TAGE die Zahl der Vorhersagetage."
+ZEITRAUM ein Paar wie (\"forecast_days\" . 7)."
     (unless (and my/standort-breite my/standort-laenge)
       (user-error "Kein Standort: my/standort-breite/-laenge in privat.el setzen"))
     (require 'biome)
@@ -3300,20 +3338,23 @@ TAGE die Zahl der Vorhersagetage."
        (:params
         (,gruppe ,@felder)
         ("timezone" . "Europe/Berlin")
-        ("forecast_days" . ,tage)
+        ,zeitraum
         ("latitude" . ,my/standort-breite)
         ("longitude" . ,my/standort-laenge)))
      biome-frontend))
 
   (defun my/wetter-stuendlich ()
-    "Wetter für heute und morgen, Stunde für Stunde."
+    "Wetter für die nächsten 48 Stunden, Stunde für Stunde."
     (interactive)
+    ;; forecast_hours statt forecast_days: dann beginnt die Liste mit der
+    ;; aktuellen Stunde statt um Mitternacht, die vergangenen Stunden des
+    ;; Tages fallen weg.
     (my/wetter--abfragen
      "hourly"
      '("temperature_2m" "apparent_temperature" "precipitation_probability"
        "precipitation" "weather_code" "cloud_cover" "wind_speed_10m"
        "wind_gusts_10m")
-     2))
+     '("forecast_hours" . 48)))
 
   (defun my/wetter-woche ()
     "Wetter für die nächsten 7 Tage."
@@ -3323,7 +3364,7 @@ TAGE die Zahl der Vorhersagetage."
      '("weather_code" "temperature_2m_max" "temperature_2m_min"
        "precipitation_sum" "precipitation_probability_max"
        "wind_speed_10m_max" "sunrise" "sunset" "uv_index_max")
-     7))
+     '("forecast_days" . 7)))
 
   (defvar-keymap my/wetter-map
     :doc "Wetter (biome, Open-Meteo)."
