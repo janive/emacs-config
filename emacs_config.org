@@ -97,6 +97,7 @@
   - [[#org-publish][org-publish]]
   - [[#org-tempo][org-Tempo]]
 - [[#mastodon][Mastodon]]
+- [[#wetter-biome][Wetter (biome)]]
 - [[#email][Email]]
   - [[#einrichtung-auf-einem-neuen-rechner][Einrichtung auf einem neuen Rechner]]
   - [[#mail-adresse-beim-tangeln-block-privat][Mail-Adresse beim Tangeln (Block privat)]]
@@ -371,6 +372,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 ** 2026-12-12
 + Grundschrift von 11 auf 12 pt vergrößert (=:height 120=, Abschnitt „Größe der Schriften global vergrößern“)
 + =my-org-schrift-mode=: Tabellen mit =code=-Zellen verrutschten, weil sich die relativen Größen von =org-verbatim= und =org-formula= multiplizierten; Monospace-Faces bekommen jetzt eine feste Größe, die beim Zoomen (=C-x C-+=) neu berechnet wird (Abschnitt „Schriften in Org“)
++ Wetter mit biome (Open-Meteo, ohne API-Schlüssel) für den Ort aus =privat.el=: =C-c w h= stündlich, =C-c w d= 7 Tage, =C-c w w= biome-Menü, =C-c w r= letzte Abfrage (Abschnitt „Wetter (biome)“)
 
 * Basis
 ** Performance
@@ -3118,6 +3120,97 @@ Deshalb jetzt ganz einfach:
       (when (file-exists-p mastodon-client--token-file)
         (set-file-modes mastodon-client--token-file #o600)))
     (advice-add 'plstore-save :after #'my/mastodon-plstore-rechte))
+#+end_src
+* Wetter (biome)
+Wettervorhersage mit [[https://github.com/SqrtMinusOne/biome][biome]], einer Oberfläche für [[https://open-meteo.com][Open-Meteo]]. Warum Open-Meteo:
+kein Konto und kein API-Schlüssel, kostenlos für private Nutzung, und für
+Deutschland rechnet es mit den Modellen des DWD (ICON). Andere Pakete
+(wttrin, sunshine, weather-metno) hängen an überlasteten Diensten, brauchen
+einen Schlüssel oder werden kaum noch gepflegt.
+
+Der Ort kommt aus =my/standort-breite=, =my/standort-laenge= und
+=my/standort-name= in =privat.el= (wie beim Kalender, Abschnitt „Standort“).
+So steht keine Koordinate im öffentlichen Repo.
+
+| Taste     | Funktion                                                         |
+|-----------+------------------------------------------------------------------|
+| =C-c w h= | heute und morgen stündlich (Temperatur, Regen, Wind, Wetterlage) |
+| =C-c w d= | die nächsten 7 Tage (Höchst-/Tiefstwerte, Regen, Sonne, UV)      |
+| =C-c w w= | biome-Menü: alle Daten, andere Orte, Luftqualität, Historie      |
+| =C-c w r= | letzte Abfrage im Menü wieder öffnen                             |
+
+=C-c w h= und =C-c w d= fragen ohne Menü direkt ab. In der Tabelle blendet =c=
+Spalten ein und aus. Im Menü legt =P= eine Abfrage als Vorlage ab, für eigene
+Varianten.
+
+Die Zeitzone muss mitgeschickt werden, sonst liefert Open-Meteo die Stunden in
+UTC.
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (use-package biome
+    :ensure t
+    :defer t
+    :commands (biome biome-resume biome-api-get)
+    :custom
+    ;; Eigener Ort zuerst; die Beispielorte von biome (Helsinki, Dubai …)
+    ;; braucht hier niemand.
+    (biome-query-coords
+     (when (and my/standort-breite my/standort-laenge)
+       `((,(or my/standort-name "Zuhause")
+          ,my/standort-breite ,my/standort-laenge)))))
+
+  (defun my/wetter--abfragen (gruppe felder tage)
+    "Open-Meteo-Vorhersage für den eigenen Ort direkt abfragen.
+GRUPPE ist \"hourly\" oder \"daily\", FELDER die Open-Meteo-Variablen,
+TAGE die Zahl der Vorhersagetage."
+    (unless (and my/standort-breite my/standort-laenge)
+      (user-error "Kein Standort: my/standort-breite/-laenge in privat.el setzen"))
+    (require 'biome)
+    ;; Dieselbe Form, die biome im Menü aufbaut (`biome-query-current'),
+    ;; nur gleich abgeschickt statt erst im Menü angezeigt.
+    (biome-api-get
+     `((:name . "Weather Forecast")
+       (:group . ,gruppe)
+       (:params
+        (,gruppe ,@felder)
+        ("timezone" . "Europe/Berlin")
+        ("forecast_days" . ,tage)
+        ("latitude" . ,my/standort-breite)
+        ("longitude" . ,my/standort-laenge)))
+     biome-frontend))
+
+  (defun my/wetter-stuendlich ()
+    "Wetter für heute und morgen, Stunde für Stunde."
+    (interactive)
+    (my/wetter--abfragen
+     "hourly"
+     '("temperature_2m" "apparent_temperature" "precipitation_probability"
+       "precipitation" "weather_code" "cloud_cover" "wind_speed_10m"
+       "wind_gusts_10m")
+     2))
+
+  (defun my/wetter-woche ()
+    "Wetter für die nächsten 7 Tage."
+    (interactive)
+    (my/wetter--abfragen
+     "daily"
+     '("weather_code" "temperature_2m_max" "temperature_2m_min"
+       "precipitation_sum" "precipitation_probability_max"
+       "wind_speed_10m_max" "sunrise" "sunset" "uv_index_max")
+     7))
+
+  (defvar-keymap my/wetter-map
+    :doc "Wetter (biome, Open-Meteo)."
+    "h" #'my/wetter-stuendlich
+    "d" #'my/wetter-woche
+    "w" #'biome
+    "r" #'biome-resume)
+
+  (keymap-global-set "C-c w" my/wetter-map)
+
+  (with-eval-after-load 'which-key
+    (which-key-add-keymap-based-replacements global-map
+      "C-c w" "Wetter"))
 #+end_src
 * Email
 Mails von mailbox.org (Adresse =my/mail-adresse= in =privat.el=) mit mu4e lesen und schreiben, Kontakte per CardDAV abgleichen.
