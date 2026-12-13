@@ -381,6 +381,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Wetter: Sonnenauf- und -untergang nur mit Uhrzeit
 ** 2026-12-13
 + Bilder in Org-Notizen: werden beim Öffnen angezeigt (=org-startup-with-link-previews=, Org 9.8), höchstens 600 Pixel breit; =TAB= auf einem Bildlink schaltet das Bild im Buffer um (auch Links mit Beschreibung), =TAB= auf einer Überschrift zeigt die Bilder darunter (Abschnitt „Bilder in Org-Notizen“)
++ Org-Roam: Notizauswahl zeigt nur den Titel, die Tags rechts als Anmerkung (=org-roam-node-annotation-function=). Die alte Vorlage =${title:*}= füllte bis zur Fensterbreite auf, dadurch passten die Einträge in =org-roam-node-history= bei anderer Fensterbreite nicht mehr und häufig benutzte Notizen standen nicht mehr oben (Abschnitt „Org-Roam“)
 
 * Basis
 ** Performance
@@ -1976,9 +1977,23 @@ Datum schon in =EXPORT_DATE=.
             ("C-n" . company-select-next)
             ("C-p" . company-select-previous)
             ("<tab>" . company-complete-selection)))
-      (setq org-roam-node-display-template
-          (concat "${title:*} " 
-                  (propertize "${tags:20}" 'face 'org-tag)))
+      ;; In der Auswahl (C-c r f, C-c r i) steht nur der Titel; die Tags
+      ;; kommen als Anmerkung rechts daneben. Vorher stand "${title:*}" in
+      ;; der Vorlage: Das füllt den Titel bis zur Fensterbreite mit
+      ;; Leerzeichen auf, und genau diese Zeile landet in
+      ;; `org-roam-node-history'. Bei anderer Fensterbreite oder geänderten
+      ;; Tags passte der gespeicherte Eintrag nicht mehr, und häufig
+      ;; benutzte Notizen standen nicht mehr oben. Der Titel allein bleibt gleich.
+      (setq org-roam-node-display-template "${title}")
+
+      (defun my/org-roam-tags-anmerkung (node)
+        "Tags von NODE rechtsbündig als Anmerkung in der Notizauswahl."
+        (if-let* ((tags (org-roam-node-tags node)))
+            (concat (propertize " " 'display '(space :align-to (- right 22)))
+                    (propertize (mapconcat (lambda (tag) (concat "#" tag)) tags " ")
+                                'face 'org-tag))
+          ""))
+      (setq org-roam-node-annotation-function #'my/org-roam-tags-anmerkung)
   #+end_src
 
 *** Menü für Org-Roam  
