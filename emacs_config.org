@@ -382,6 +382,7 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 ** 2026-12-13
 + Bilder in Org-Notizen: werden beim Öffnen angezeigt (=org-startup-with-link-previews=, Org 9.8), höchstens 600 Pixel breit; =TAB= auf einem Bildlink schaltet das Bild im Buffer um (auch Links mit Beschreibung), =TAB= auf einer Überschrift zeigt die Bilder darunter (Abschnitt „Bilder in Org-Notizen“)
 + Org-Roam: Notizauswahl zeigt nur den Titel, die Tags rechts als Anmerkung (=org-roam-node-annotation-function=). Die alte Vorlage =${title:*}= füllte bis zur Fensterbreite auf, dadurch passten die Einträge in =org-roam-node-history= bei anderer Fensterbreite nicht mehr und häufig benutzte Notizen standen nicht mehr oben (Abschnitt „Org-Roam“)
++ PDF-Export: Paket =lmodern= ergänzt. Mit T1 und =microtype= brach =pdflatex= sonst mit „auto expansion is only possible with scalable fonts“ ab (Abschnitt „Export und Latex“)
 
 * Basis
 ** Performance
@@ -3072,8 +3073,13 @@ Screenshot (=C-c d s=) und Bild aus der Zwischenablage (=C-c d p=) brauchen je n
   (add-to-list 'org-latex-packages-alist '("margin=2cm,a4paper" "geometry" t))
   ;; 3. Datumsformat im PDF auf TT.MM.JJJJ umstellen
   (setq org-export-date-timestamp-format "%d.%m.%Y")
-  ;; 4. Schöneres Schriftbild für PDFs (optional, nutzt Standard-Vektorschriften)
+  ;; 4. Schöneres Schriftbild für PDFs: T1 für richtige Umlaute und Silbentrennung.
+  ;; T1 allein nimmt die EC-Schriften, die ohne cm-super nur als Bitmap da sind.
+  ;; Dann bricht microtype (Punkt 7) mit "auto expansion is only possible with
+  ;; scalable fonts" ab. lmodern liefert dieselbe Schrift als Vektorschrift
+  ;; (Debian-Paket lmodern, kommt mit texlive-base).
   (setq org-latex-fontenc "T1")
+  (add-to-list 'org-latex-packages-alist '("" "lmodern" t))
   ;; 5. Bessere Anführungszeichen
   (setq org-export-with-smart-quotes t)
   (add-to-list 'org-latex-packages-alist '("autostyle" "csquotes" t))
