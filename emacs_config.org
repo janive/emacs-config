@@ -41,6 +41,7 @@
   - [[#2026-12-07][2026-12-07]]
   - [[#2026-12-08][2026-12-08]]
   - [[#2026-12-12][2026-12-12]]
+  - [[#2026-12-13][2026-12-13]]
 - [[#basis][Basis]]
   - [[#performance][Performance]]
   - [[#custom-datei][Custom-Datei]]
@@ -378,6 +379,8 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Wetter: =C-c w h= zeigt 48 Stunden ab der aktuellen Stunde (=forecast_hours=) statt heute und morgen ab Mitternacht; biome-Tabellen heißen nach Ort und Zeitraum statt =*biome-grid*=
 + Wetter: Datum deutsch mit Wochentag („Sa 12.12. 14:00“, =biome-grid-date-format=, =biome-grid-datetime-format=)
 + Wetter: Sonnenauf- und -untergang nur mit Uhrzeit
+** 2026-12-13
++ Bilder in Org-Notizen: werden beim Öffnen angezeigt (=org-startup-with-link-previews=, Org 9.8), höchstens 600 Pixel breit; =TAB= auf einem Bildlink schaltet das Bild im Buffer um (auch Links mit Beschreibung), =TAB= auf einer Überschrift zeigt die Bilder darunter (Abschnitt „Bilder in Org-Notizen“)
 
 * Basis
 ** Performance
@@ -1349,6 +1352,49 @@ Ohne ERZWINGEN nur, wenn die letzte Abfrage älter als
       (setq org-export-with-special-strings nil) 
       )
       
+#+end_src
+
+*** Bilder in Org-Notizen
+Bilder sollen in der Notiz selbst erscheinen, nicht in einem eigenen Buffer.
+=RET= auf einem Link öffnet ihn (=org-return-follows-link=), bei einem Bild also
+die Bilddatei in einem neuen Buffer. Deshalb:
+
+- Beim Öffnen einer Notiz zeigt Org die Bilder gleich an
+  (=org-startup-with-link-previews=). Seit Org 9.8 (Emacs 31) heißen
+  eingebettete Bilder „Link-Previews“; die alten Namen mit =inline-images=
+  gibt es noch als Alias.
+- =TAB= auf einem Bildlink schaltet das Bild im Buffer ein und aus, auch wenn
+  der Link eine Beschreibung hat (=[[file:bild.jpeg][Bogdan]]=). Solche Links
+  lässt Org sonst aus, sie würden nur mit =C-1 C-c C-x C-v= angezeigt.
+- =TAB= auf einer Überschrift zeigt beim Aufklappen die Bilder darunter
+  (=org-cycle-link-previews-display=).
+- Fotos sind oft mehrere tausend Pixel groß. Ohne Angabe zeigt Org sie in
+  Originalgröße, deshalb höchstens 600 Pixel breit (wie bei Org-Download und
+  Webclips). =#+attr_org: :width …= über dem Link hat Vorrang.
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (setq org-startup-with-link-previews t
+        org-cycle-link-previews-display t
+        org-image-actual-width '(600))
+
+  (defun my/org-bild-umschalten ()
+    "Schaltet das Bild des Dateilinks an der Cursorposition um.
+  Läuft in `org-cycle-tab-first-hook'. Gibt t zurück, wenn der Cursor auf
+  einem Link zu einer Bilddatei steht; dann tut TAB sonst nichts."
+    (let ((link (org-element-lineage (org-element-context) 'link t)))
+      (when (and link
+                 (member (org-element-property :type link) '("file" "attachment"))
+                 (string-match-p (image-file-name-regexp)
+                                 (org-element-property :path link)))
+        (let ((beg (org-element-property :begin link))
+              (end (org-element-property :end link)))
+          (if (get-char-property beg 'org-image-overlay)
+              (org-link-preview-clear beg end)
+            ;; t: auch Links mit Beschreibung anzeigen
+            (org-link-preview-region t nil beg end)))
+        t)))
+
+  (add-hook 'org-cycle-tab-first-hook #'my/org-bild-umschalten)
 #+end_src
 
 *** Dateiorte festlegen, Org-Dateien einlesen
