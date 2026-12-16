@@ -392,6 +392,7 @@ Rollenspiel-Vorlagen (Abschnitt Rollenspiel-Vorlagen):
 + neuer Typ „Notiz“ (=a=, =C-c r v a=) für alles andere der Kampagne, ohne Properties
 Org-Side-Tree (Abschnitt Org-Side-Tree):
 + Gliederung als Leiste links, =F8= schaltet sie in Org-Puffern ein und aus; Breite 45, Narrowing beim Sprung, =TAB= klappt in der Leiste
++ Org-Side-Tree: Narrowing beim Sprung wieder aus, der ganze Text bleibt sichtbar
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -719,8 +720,11 @@ Was die einzelnen Teile machen:
   MELPA (wie alle anderen Pakete hier) und lädt es erst, wenn ich es brauche.
 - =:custom= setzt Optionen des Pakets (Variablen, die mit =defcustom= definiert
   sind). =org-side-tree-width= ist die Breite der Leiste in Zeichen.
-  =org-side-tree-narrow-on-jump= zeigt nach einem Sprung nur noch den Abschnitt
-  dieser Überschrift (Narrowing). Den ganzen Text holt =C-x n w= zurück.
+  =org-side-tree-narrow-on-jump= ist aus (=nil=): Ein Sprung zeigt die
+  Überschrift, der ganze Text bleibt sichtbar. Mit =t= wäre nach dem Sprung nur
+  noch dieser Abschnitt zu sehen (Narrowing, zurück mit =C-x n w=). Das hat mich
+  gestört, deshalb aus. Für einen einzelnen Puffer schaltet
+  =M-x org-side-tree-toggle-narrow-on-jump= es trotzdem ein.
 - =outline-minor-mode-cycle= ist keine Option von org-side-tree, sondern von
   Emacs selbst (Paket =outline=). Die Leiste nutzt =outline-minor-mode= zum
   Ein- und Ausklappen. Mit =t= klappt =TAB= auf einer Überschrift dort den
@@ -765,7 +769,7 @@ Was die einzelnen Teile machen:
     :commands org-side-tree
     :custom
     (org-side-tree-width 45)            ; Breite der Leiste in Zeichen
-    (org-side-tree-narrow-on-jump t)    ; nach dem Sprung nur diesen Abschnitt zeigen
+    (org-side-tree-narrow-on-jump nil)  ; nach dem Sprung den ganzen Text zeigen
     (outline-minor-mode-cycle t)        ; TAB klappt in der Leiste ein und aus
     :init
     ;; F8 in Org-Puffern: Leiste ein/aus
