@@ -388,6 +388,10 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 Rollenspiel-Vorlagen (Abschnitt Rollenspiel-Vorlagen):
 + jede Session ist eine eigene Datei im Ordner der Kampagne; =C-c r v s= legt sie an und trägt sie in die Tabelle der Übersichtsdatei ein
 + Dynamic Block =rpg-sessions= für Sessiontabellen über alle Session-Dateien (ersetzt =columnview=)
++ Roam-Vorlage „Session“ je Kampagne (=v= Kampagne =s=), =C-c r v s= nutzt sie auch; neue Sessions mit den Abschnitten „Stand zu Beginn“, „Ablauf“ (mit Tabelle), „Szenen“, „Nachschlagen“
++ neuer Typ „Notiz“ (=a=, =C-c r v a=) für alles andere der Kampagne, ohne Properties
+Org-Side-Tree (Abschnitt Org-Side-Tree):
++ Gliederung als Leiste links, =F8= schaltet sie in Org-Puffern ein und aus; Breite 45, Narrowing beim Sprung, =TAB= klappt in der Leiste
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -701,6 +705,75 @@ org-roam-ui-open-on-start t))
 (use-package toc-org
 :ensure t
 :hook (org-mode . toc-org-enable))
+#+end_src
+
+*** Org-Side-Tree
+Zeigt die Gliederung der aktuellen Org-Datei als Leiste am linken Rand, ähnlich
+wie die Gliederung in Obsidian. Ein Klick oder =RET= auf eine Überschrift
+springt im Text dorthin. Ich nutze das vor allem am Spieltisch, um in langen
+Session-Dateien schnell die richtige Szene zu finden.
+[[https://github.com/localauthor/org-side-tree][GitHub - localauthor/org-side-tree]]
+
+Was die einzelnen Teile machen:
+- =use-package= mit =:ensure t= installiert das Paket beim nächsten Start von
+  MELPA (wie alle anderen Pakete hier) und lädt es erst, wenn ich es brauche.
+- =:custom= setzt Optionen des Pakets (Variablen, die mit =defcustom= definiert
+  sind). =org-side-tree-width= ist die Breite der Leiste in Zeichen.
+  =org-side-tree-narrow-on-jump= zeigt nach einem Sprung nur noch den Abschnitt
+  dieser Überschrift (Narrowing). Den ganzen Text holt =C-x n w= zurück.
+- =outline-minor-mode-cycle= ist keine Option von org-side-tree, sondern von
+  Emacs selbst (Paket =outline=). Die Leiste nutzt =outline-minor-mode= zum
+  Ein- und Ausklappen. Mit =t= klappt =TAB= auf einer Überschrift dort den
+  Zweig auf und zu, =S-TAB= alle. Die Einstellung gilt in allen Puffern mit
+  =outline-minor-mode=, nur auf Überschriftenzeilen.
+- =F8= in Org-Puffern schaltet die Leiste ein und aus. Die Taste steht in
+  =org-mode-map=, der Tastentabelle, die nur in Org-Puffern gilt.
+  =with-eval-after-load= wartet, bis Org geladen ist, weil es =org-mode-map=
+  vorher nicht gibt.
+- Eigentlich gibt es dafür =org-side-tree-toggle=. Das hat aber einen Fehler
+  (Stand MELPA 2024-06-01): Gibt es noch keine Leiste, sucht es mit
+  =get-buffer-window= das Fenster zum Puffer =nil=. Bei =nil= nimmt
+  =get-buffer-window= den aktuellen Puffer, also das Org-Fenster selbst, und
+  =org-side-tree-toggle= schließt dieses Fenster, statt die Leiste zu öffnen.
+  Ist es das einzige Fenster, kommt „Attempt to delete … sole ordinary
+  window“. Deshalb steht auf =F8= die kleine eigene Funktion
+  =my/org-side-tree-umschalten=, die erst prüft, ob es die Leiste gibt
+  (=and= liefert =nil=, sobald =leiste= =nil= ist, dann wird
+  =get-buffer-window= gar nicht erst aufgerufen). Ist die Leiste offen, wird
+  ihr Fenster geschlossen, sonst öffnet =org-side-tree= sie. Der Puffer der
+  Leiste heißt =<tree>= plus Name des Org-Puffers.
+- =:commands= sagt =use-package=, dass das Paket erst geladen werden soll,
+  wenn ich =org-side-tree= aufrufe. Sonst würde es schon beim Start geladen.
+- In der Leiste selbst ist man in einem anderen Puffer (Modus
+  =org-side-tree-mode=). Dort würde =org-side-tree-toggle= versuchen, eine Leiste
+  für die Leiste zu bauen, und mit „Don't tree a tree“ abbrechen. Deshalb
+  schließt =F8= dort einfach das Fenster der Leiste (=delete-window=). So kann ich
+  =F8= drücken, egal wo der Cursor gerade steht.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/org-side-tree-umschalten ()
+    "Gliederung der aktuellen Org-Datei als Leiste ein- oder ausschalten.
+  Ersatz für `org-side-tree-toggle', siehe Text oben."
+    (interactive)
+    (let* ((leiste (get-buffer (format "<tree>%s" (buffer-name))))
+           (fenster (and leiste (get-buffer-window leiste))))
+      (if fenster
+          (delete-window fenster)   ; Leiste offen: schließen
+        (org-side-tree))))          ; sonst öffnen
+
+  (use-package org-side-tree
+    :ensure t
+    :commands org-side-tree
+    :custom
+    (org-side-tree-width 45)            ; Breite der Leiste in Zeichen
+    (org-side-tree-narrow-on-jump t)    ; nach dem Sprung nur diesen Abschnitt zeigen
+    (outline-minor-mode-cycle t)        ; TAB klappt in der Leiste ein und aus
+    :init
+    ;; F8 in Org-Puffern: Leiste ein/aus
+    (with-eval-after-load 'org
+      (keymap-set org-mode-map "<f8>" #'my/org-side-tree-umschalten))
+    :config
+    ;; F8 in der Leiste: Leiste schließen
+    (keymap-set org-side-tree-mode-map "<f8>" #'delete-window))
 #+end_src
 
 ** Denote
@@ -2577,6 +2650,7 @@ kopieren muss. Alles liegt unter =C-c r v=:
 | Taste     | Funktion                                                      |
 |-----------+---------------------------------------------------------------|
 | =C-c r v s= | neue Session als eigene Datei, Zeile in der Übersicht         |
+| =C-c r v a= | neue sonstige Notiz der Kampagne                              |
 | =C-c r v n= | neue NPC-Notiz                                                |
 | =C-c r v o= | neue Ortsnotiz                                                |
 | =C-c r v e= | neue Notiz für ein Ereignis oder eine Szene                   |
@@ -2610,7 +2684,16 @@ steht im Text.
   aus der letzten Session-Datei. Die Session bekommt eine Zeile in der
   Tabelle der Übersichtsdatei (=:sessions=), die bei Bedarf angelegt wird.
   Gibt es den Dateinamen irgendwo in Org-Roam schon (z. B. „Session 51.org“
-  ohne Titel), bricht Emacs ab.
+  ohne Titel), bricht Emacs ab. Die Session ist eine Roam-Vorlage (=v=,
+  Kampagne, =s=), =C-c r v s= nutzt dieselbe Vorlage. Abschnitte: „Stand zu
+  Beginn“, „Ablauf“ (Tabelle Szene, Dauer, Pflicht), „Szenen“, „Nachschlagen“
+  (=my/rpg-session-ueberschriften=). Die Mitschrift am Tisch kommt in die
+  Sessionnotizen der Kampagne. Erst mit =C-c C-c= kommt die Zeile in die
+  Übersicht, die dann gespeichert wird; =C-c C-k= bricht ohne Spuren ab.
+- *Notiz* (=a=): alles andere der Kampagne (Gegenstände, Gruppen, Lore,
+  Vorbereitungen), ohne Properties, nur mit dem Tag der Kampagne und dem Titel
+  als Dateinamen. Die älteren Vorlagen =c=, =i=, =w= ganz oben im Roam-Menü
+  bleiben, sie benennen die Datei aber nach dem Slug (=burg_ravenloft.org=).
 - Sessiontabellen: Dynamic Block =rpg-sessions= (=#+BEGIN: rpg-sessions
   :kampagne "Fluch des Strahd"=, mit =:level-ups t= nur Sessions mit
   Level-Up). =columnview= geht nicht mehr, weil es nur eine Datei liest.
@@ -2661,11 +2744,20 @@ steht im Text.
                          (session_nummer :frei t)
                          (datum_ingame :frei t)
                          (kampagne :kampagne t))
-                :ueberschriften ("Worum es geht" "Ablauf" "Folgen" "Aus dem Buch")))
+                :ueberschriften ("Worum es geht" "Ablauf" "Folgen" "Aus dem Buch"))
+      ;; Alles, was kein NPC, Ort oder Ereignis ist (Gegenstände, Gruppen,
+      ;; Lore, Vorbereitungen …): ohne Properties, nur mit dem Tag der Kampagne
+      (notiz :name "Notiz" :taste "a" :felder nil))
     "Notiztypen: Properties (Felder) und Überschriften, siehe Abschnitt Rollenspiel-Vorlagen.")
 
-  (defvar my/rpg-session-ueberschriften '("Vorbereitung" "Spielnotizen")
-    "Unterüberschriften jeder neuen Session.")
+  (defvar my/rpg-session-ueberschriften
+    '(("Stand zu Beginn")
+      ("Ablauf" . "| Szene | Dauer | Pflicht |\n|-------+-------+---------|\n")
+      ("Szenen")
+      ("Nachschlagen"))
+    "Hauptabschnitte jeder neuen Session, je (ÜBERSCHRIFT . TEXT DARUNTER).
+  Die Mitschrift am Tisch steht nicht in der Session, sondern in den
+  Sessionnotizen der Kampagne.")
 
   ;;; Kampagnen und vorhandene Notizen
 
@@ -2763,13 +2855,16 @@ steht im Text.
 
   ;;; Neue Notizen (über Roam-Vorlagen)
 
-  (defun my/rpg-dateiname (node)
-    "Dateiname (ohne .org) für NODE: der Titel ohne störende Zeichen."
+  (defun my/rpg--dateiname-aus-titel (titel)
+    "Dateiname (ohne .org) aus TITEL: ohne Zeichen, die in Dateinamen stören."
     (string-trim
      (replace-regexp-in-string
       " +" " " (replace-regexp-in-string
-                "'" " " (replace-regexp-in-string "[/\\\\:*?\"<>|]" ""
-                                                  (org-roam-node-title node))))))
+                "'" " " (replace-regexp-in-string "[/\\\\:*?\"<>|]" "" titel)))))
+
+  (defun my/rpg-dateiname (node)
+    "Dateiname (ohne .org) für NODE: der Titel ohne störende Zeichen."
+    (my/rpg--dateiname-aus-titel (org-roam-node-title node)))
 
   (defun my/rpg--kopf (kampagne typ)
     "Kopf einer neuen Notiz vom TYP in der KAMPAGNE (fragt die Felder ab)."
@@ -2780,9 +2875,11 @@ steht im Text.
               (mapconcat (lambda (p) (format ":%s: %s\n" (car p) (cdr p))) werte "")
               ":END:\n"
               (format "#+TITLE: %s\n" titel)
-              (format "#+FILETAGS: :%s:%s:\n"
-                      (my/rpg--typ-tag typ (lambda (feld) (cdr (assq feld werte))))
-                      (plist-get (cdr kampagne) :tag))
+              (format "#+FILETAGS: :%s:\n"
+                      (string-join
+                       (delq nil (list (my/rpg--typ-tag typ (lambda (feld) (cdr (assq feld werte))))
+                                       (plist-get (cdr kampagne) :tag)))
+                       ":"))
               ;; Leerzeile vor dem Text bzw. der ersten Überschrift
               "\n")))
 
@@ -2805,18 +2902,16 @@ steht im Text.
           :unnarrowed t))
 
   (defun my/rpg--roam-vorlagen ()
-    "Roam-Vorlagen unter „v“: je Kampagne ein Untermenü mit allen Typen."
+    "Roam-Vorlagen unter „v“: je Kampagne ein Untermenü mit Session und allen Typen."
     (cons '("v" "Rollenspiel-Vorlagen")
           (cl-loop for kampagne in my/rpg-kampagnen
                    for taste = (concat "v" (plist-get (cdr kampagne) :taste))
                    collect (list taste (car kampagne))
+                   collect (my/rpg--session-vorlage kampagne (concat taste "s"))
                    append (cl-loop for typ in my/rpg-typen
                                    collect (my/rpg--roam-vorlage
                                             kampagne typ
                                             (concat taste (plist-get (cdr typ) :taste)))))))
-
-  (setq org-roam-capture-templates
-        (append org-roam-capture-templates (my/rpg--roam-vorlagen)))
 
   (defun my/rpg--neu (typ-symbol)
     "Neue Notiz vom Typ TYP-SYMBOL in der aktuellen (oder gewählten) Kampagne."
@@ -2845,6 +2940,11 @@ steht im Text.
     "Neue Notiz für ein Ereignis oder eine Szene."
     (interactive)
     (my/rpg--neu 'ereignis))
+
+  (defun my/rpg-notiz-neu ()
+    "Neue sonstige Notiz der Kampagne (Gegenstand, Gruppe, Lore …)."
+    (interactive)
+    (my/rpg--neu 'notiz))
 
   ;;; Vorlage auf eine vorhandene Notiz anwenden
 
@@ -3007,11 +3107,21 @@ steht im Text.
        (forward-line -1)
        (org-table-align))))
 
-  (defun my/rpg-session-neu ()
-    "Legt eine neue Session als eigene Datei an und trägt sie in die Übersicht ein."
-    (interactive)
-    (let* ((kampagne (my/rpg--kampagne-waehlen))
-           (letzte (my/rpg--letzte-session kampagne))
+  ;; Neue Session über eine Roam-Vorlage (Taste s im Menü der Kampagne,
+  ;; oder C-c r v s). Die Vorlage braucht drei Schritte, die org-roam
+  ;; nacheinander aufruft; sie teilen sich die Werte über
+  ;; `my/rpg--session-daten':
+  ;; 1. Pfad: fragt Termin und Ingame-Tag, bildet Titel und Dateinamen.
+  ;; 2. Kopf: schreibt Drawer, Titel und Tags in die neue Datei.
+  ;; 3. Nach dem Abschluss (C-c C-c): Zeile in der Übersicht der Kampagne.
+
+  (defvar my/rpg--session-daten nil
+    "Werte der Session, die gerade angelegt wird (plist).")
+
+  (defun my/rpg--session-pfad (kampagne)
+    "Pfad der neuen Session der KAMPAGNE, relativ zu `org-roam-directory'.
+  Der eingegebene Titel wird zu „Session NN - Titel“ (ohne Titel „Session NN“)."
+    (let* ((letzte (my/rpg--letzte-session kampagne))
            (nummer (if letzte (1+ (plist-get letzte :nummer)) 0))
            (vorschlag (when-let* ((termin (plist-get letzte :termin)))
                         (time-add (org-time-string-to-time termin) (days-to-time 14))))
@@ -3019,55 +3129,98 @@ steht im Text.
                                   vorschlag))
            (ingame (read-string (format-prompt "Ingame-Tag" (plist-get letzte :ingame))
                                 nil nil (plist-get letzte :ingame)))
-           (kurz (string-trim (read-string "Titel (optional): ")))
-           (titel (concat (format "Session %02d" nummer)
-                          (if (string-empty-p kurz) "" (concat " - " kurz))))
-           (name (concat (string-trim
-                          (replace-regexp-in-string
-                           " +" " " (replace-regexp-in-string "[/\\\\:*?\"<>|]" "" titel)))
-                         ".org"))
-           (datei (expand-file-name name (my/rpg--ordner kampagne)))
-           (id (org-id-new))
-           (uebersicht (my/rpg--sessions-datei kampagne))
-           ;; #+CATEGORY und #+STARTUP wie in der Übersicht
-           (kopf (and (file-exists-p uebersicht)
-                      (with-temp-buffer
-                        (insert-file-contents uebersicht nil 0 2000)
-                        (let (werte)
-                          (dolist (k '("CATEGORY" "STARTUP") (nreverse werte))
-                            (goto-char (point-min))
-                            (when (re-search-forward
-                                   (concat "^#\\+" k ":[ \t]*\\(.*?\\)[ \t]*$") nil t)
-                              (push (cons k (match-string 1)) werte)))))))
-           (properties `(("ID" . ,id)
-                         ("session_nummer" . ,(format "%02d" nummer))
-                         ("datum_real" . ,termin)
-                         ("datum_ingame" . ,(or ingame ""))
-                         ("level_ups" . "False")
-                         ("kampagne" . ,(car kampagne)))))
+           (eingabe (string-trim (or (org-roam-node-title org-roam-capture--node) "")))
+           (titel (cond ((string-empty-p eingabe) (format "Session %02d" nummer))
+                        ((string-match-p "\\`Session [0-9]+" eingabe) eingabe)
+                        (t (format "Session %02d - %s" nummer eingabe))))
+           (name (concat (my/rpg--dateiname-aus-titel titel) ".org")))
       ;; Dateinamen müssen in ganz org-roam eindeutig sein (Icespire hat
       ;; Sessions ohne Titel, z. B. „Session 51.org“).
       (when-let* ((gleich (directory-files-recursively
                            org-roam-directory (concat "\\`" (regexp-quote name) "\\'"))))
         (user-error "%s gibt es schon: %s (anderen Titel wählen)" name (car gleich)))
-      (find-file datei)
-      (insert ":PROPERTIES:\n")
-      ;; Werte bündig wie in den vorhandenen Sessions
-      (dolist (p properties)
-        (insert (format "%-16s %s\n" (concat ":" (car p) ":") (cdr p))))
-      (insert ":END:\n#+TITLE: " titel "\n"
-              "#+FILETAGS: :" (plist-get (cdr kampagne) :tag) ":session:\n")
-      (dolist (k kopf)
-        (insert "#+" (car k) ": " (cdr k) "\n"))
-      (insert "\n")
-      (let ((erste (point)))
-        (dolist (u my/rpg-session-ueberschriften)
-          (insert "* " u "\n\n"))
-        (goto-char erste)
-        (forward-line 1))
-      (my/rpg--uebersicht-zeile kampagne nummer id titel termin ingame)
-      (message "Session %02d angelegt und in die Übersicht eingetragen (beides noch nicht gespeichert)"
-               nummer)))
+      (setf (org-roam-node-title org-roam-capture--node) titel)
+      (setq my/rpg--session-daten
+            (list :nummer nummer :termin termin :ingame (or ingame "") :titel titel))
+      (concat (plist-get (cdr kampagne) :ordner) "/" name)))
+
+  (defun my/rpg--uebersicht-kopfwerte (kampagne)
+    "#+CATEGORY und #+STARTUP aus der Übersicht der KAMPAGNE, als Alist."
+    (let ((uebersicht (my/rpg--sessions-datei kampagne)))
+      (when (file-exists-p uebersicht)
+        (with-temp-buffer
+          (insert-file-contents uebersicht nil 0 2000)
+          (let (werte)
+            (dolist (k '("CATEGORY" "STARTUP") (nreverse werte))
+              (goto-char (point-min))
+              (when (re-search-forward
+                     (concat "^#\\+" k ":[ \t]*\\(.*?\\)[ \t]*$") nil t)
+                (push (cons k (match-string 1)) werte))))))))
+
+  (defun my/rpg--session-kopf (kampagne)
+    "Kopf der neuen Session-Datei der KAMPAGNE (Drawer, Titel, Tags)."
+    (let* ((d my/rpg--session-daten)
+           (id (org-roam-node-id org-roam-capture--node))
+           (properties `(("ID" . ,id)
+                         ("session_nummer" . ,(format "%02d" (plist-get d :nummer)))
+                         ("datum_real" . ,(plist-get d :termin))
+                         ("datum_ingame" . ,(plist-get d :ingame))
+                         ("level_ups" . "False")
+                         ("kampagne" . ,(car kampagne)))))
+      (setq my/rpg--session-daten (plist-put d :id id))
+      (concat ":PROPERTIES:\n"
+              ;; Werte bündig wie in den vorhandenen Sessions
+              (mapconcat (lambda (p) (format "%-16s %s\n" (concat ":" (car p) ":") (cdr p)))
+                         properties "")
+              ":END:\n"
+              "#+TITLE: " (plist-get d :titel) "\n"
+              "#+FILETAGS: :" (plist-get (cdr kampagne) :tag) ":session:\n"
+              (mapconcat (lambda (k) (format "#+%s: %s\n" (car k) (cdr k)))
+                         (my/rpg--uebersicht-kopfwerte kampagne) "")
+              "\n")))
+
+  (defun my/rpg--session-rumpf ()
+    "Hauptabschnitte einer neuen Session, der Cursor steht im ersten."
+    (let ((erste t))
+      (mapconcat (lambda (u)
+                   (prog1 (concat "* " (car u) "\n" (or (cdr u) "")
+                                  (if erste "%?\n" "") "\n")
+                     (setq erste nil)))
+                 my/rpg-session-ueberschriften "")))
+
+  (defun my/rpg--session-fertig (kampagne)
+    "Nach dem Anlegen: Session in die Übersicht der KAMPAGNE eintragen."
+    (unless org-note-abort
+      (let ((d my/rpg--session-daten))
+        (my/rpg--uebersicht-zeile kampagne (plist-get d :nummer) (plist-get d :id)
+                                  (plist-get d :titel) (plist-get d :termin)
+                                  (plist-get d :ingame))
+        (with-current-buffer (find-file-noselect (my/rpg--sessions-datei kampagne))
+          (save-buffer))
+        (message "%s angelegt und in die Übersicht eingetragen" (plist-get d :titel)))))
+
+  (defun my/rpg--session-vorlage (kampagne taste)
+    "Roam-Vorlage mit TASTE für eine neue Session der KAMPAGNE."
+    (list taste "Session" 'plain (my/rpg--session-rumpf)
+          :target (list 'file+head
+                        (apply-partially #'my/rpg--session-pfad kampagne)
+                        (apply-partially #'my/rpg--session-kopf kampagne))
+          :empty-lines-before 1
+          :unnarrowed t
+          :after-finalize (apply-partially #'my/rpg--session-fertig kampagne)))
+
+  (defun my/rpg-session-neu ()
+    "Neue Session der Kampagne als eigene Datei (über die Roam-Vorlage)."
+    (interactive)
+    (let* ((kampagne (my/rpg--kampagne-waehlen))
+           (titel (string-trim (read-string "Titel (optional): "))))
+      (org-roam-capture- :node (org-roam-node-create :title titel)
+                         :templates (list (my/rpg--session-vorlage kampagne "x"))
+                         :props '(:finalize find-file))))
+
+  ;; Erst hier, weil die Vorlagen `my/rpg--session-vorlage' brauchen
+  (setq org-roam-capture-templates
+        (append org-roam-capture-templates (my/rpg--roam-vorlagen)))
 
   ;;; Dynamic Block für Sessiontabellen
 
@@ -3105,6 +3258,7 @@ steht im Text.
     "n" #'my/rpg-npc-neu
     "o" #'my/rpg-ort-neu
     "e" #'my/rpg-ereignis-neu
+    "a" #'my/rpg-notiz-neu
     "v" #'my/rpg-vorlage-anwenden)
   (keymap-global-set "C-c r v" my/rpg-map)
 
@@ -3115,6 +3269,7 @@ steht im Text.
       "C-c r v n" "neuer NPC"
       "C-c r v o" "neuer Ort"
       "C-c r v e" "Ereignis / Szene"
+      "C-c r v a" "sonstige Notiz"
       "C-c r v v" "Vorlage anwenden"))
 #+END_SRC
 ** Org-Crypt
