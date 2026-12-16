@@ -384,6 +384,10 @@ Vorbereitung auf Emacs 31 (selbst gebaut, =build-emacs.sh= und =EMACS-BUILD.org=
 + Org-Roam: Notizauswahl zeigt nur den Titel, die Tags rechts als Anmerkung (=org-roam-node-annotation-function=). Die alte Vorlage =${title:*}= füllte bis zur Fensterbreite auf, dadurch passten die Einträge in =org-roam-node-history= bei anderer Fensterbreite nicht mehr und häufig benutzte Notizen standen nicht mehr oben (Abschnitt „Org-Roam“)
 + PDF-Export: Paket =lmodern= ergänzt. Mit T1 und =microtype= brach =pdflatex= sonst mit „auto expansion is only possible with scalable fonts“ ab (Abschnitt „Export und Latex“)
 
+** 2026-12-16
+Rollenspiel-Vorlagen (Abschnitt Rollenspiel-Vorlagen):
++ jede Session ist eine eigene Datei im Ordner der Kampagne; =C-c r v s= legt sie an und trägt sie in die Tabelle der Übersichtsdatei ein
++ Dynamic Block =rpg-sessions= für Sessiontabellen über alle Session-Dateien (ersetzt =columnview=)
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -2572,7 +2576,7 @@ kopieren muss. Alles liegt unter =C-c r v=:
 
 | Taste     | Funktion                                                      |
 |-----------+---------------------------------------------------------------|
-| =C-c r v s= | neue Session in der Sessions-Datei der Kampagne               |
+| =C-c r v s= | neue Session als eigene Datei, Zeile in der Übersicht         |
 | =C-c r v n= | neue NPC-Notiz                                                |
 | =C-c r v o= | neue Ortsnotiz                                                |
 | =C-c r v e= | neue Notiz für ein Ereignis oder eine Szene                   |
@@ -2584,7 +2588,7 @@ einfüge, die es noch nicht gibt: Vorlage wählen, die Notiz entsteht, der Link
 steht im Text.
 
 - *Kampagnen* (=my/rpg-kampagnen=): Name, Ordner in Org-Roam, Tag, Taste,
-  Sessions-Datei. Die Kampagne ergibt sich aus dem Ordner der aktuellen Datei,
+  Übersichtsdatei der Sessions. Die Kampagne ergibt sich aus dem Ordner der aktuellen Datei,
   sonst wird gefragt. Eine neue Kampagne ist eine Zeile mehr.
 - *Typen* (=my/rpg-typen=): welche Properties und Überschriften eine Notiz
   bekommt. Die Felder stammen aus den vorhandenen Strahd-Notizen und gelten
@@ -2599,9 +2603,17 @@ steht im Text.
   (=:ereignis:= oder =:szene:=).
 - Dateinamen sind der Titel wie bei den vorhandenen Notizen
   („Burg Ravenloft.org“). Zeichen, die in Dateinamen stören, fallen weg.
-- Neue Sessions: Nummer, Termin (Vorschlag: 14 Tage nach der letzten Session)
-  und Ingame-Tag kommen aus der letzten Session. Gibt es noch keine
-  Sessions-Datei, wird sie angelegt.
+- Neue Sessions: Jede Session ist eine eigene Datei im Ordner der Kampagne
+  („Session 07 - Das Herz von Lorgoth.org“), die Properties stehen im Drawer
+  ganz oben, Titel und Tags (Kampagne und =session=) im Dateikopf. Nummer,
+  Termin (Vorschlag: 14 Tage nach der letzten Session) und Ingame-Tag kommen
+  aus der letzten Session-Datei. Die Session bekommt eine Zeile in der
+  Tabelle der Übersichtsdatei (=:sessions=), die bei Bedarf angelegt wird.
+  Gibt es den Dateinamen irgendwo in Org-Roam schon (z. B. „Session 51.org“
+  ohne Titel), bricht Emacs ab.
+- Sessiontabellen: Dynamic Block =rpg-sessions= (=#+BEGIN: rpg-sessions
+  :kampagne "Fluch des Strahd"=, mit =:level-ups t= nur Sessions mit
+  Level-Up). =columnview= geht nicht mehr, weil es nur eine Datei liest.
 - Beim Anwenden auf eine vorhandene Notiz (=C-c r v v=) werden nur fehlende
   Properties abgefragt. Vorhandene Werte bleiben, Überschriften kommen keine
   dazu.
@@ -2616,7 +2628,7 @@ steht im Text.
       ("Die Drachen von Wolldorf"
        :ordner "die_drachen_von_wolldorf" :tag "ddvw" :taste "w"
        :sessions "Drachen-von-Wolldorf-Sessions.org"))
-    "Rollenspiel-Kampagnen: Name, Ordner in org-roam, Tag, Taste, Sessions-Datei.")
+    "Rollenspiel-Kampagnen: Name, Ordner in org-roam, Tag, Taste, Übersicht der Sessions.")
 
   (defvar my/rpg-typen
     '((npc :name "NPC" :taste "n" :tag "npc"
@@ -2897,74 +2909,193 @@ steht im Text.
 
   ;;; Sessions
 
+  ;; Jede Session ist eine eigene Datei im Ordner der Kampagne, z. B.
+  ;; „Session 07 - Das Herz von Lorgoth.org“. Die Properties der Session
+  ;; (ID, session_nummer, datum_real, …) stehen im Drawer ganz oben.
+  ;; Die Sessions-Datei der Kampagne (:sessions) ist die Übersicht mit einer
+  ;; Tabelle: Nr, Titel als ID-Link, Datum, Ingame.
+
   (defun my/rpg--sessions-datei (kampagne)
-    "Sessions-Datei der KAMPAGNE."
+    "Übersichtsdatei der Sessions der KAMPAGNE."
     (expand-file-name (plist-get (cdr kampagne) :sessions) (my/rpg--ordner kampagne)))
 
-  (defun my/rpg--letzte-session ()
-    "Daten der Session mit der höchsten Nummer im Puffer (plist) oder nil.
+  (defun my/rpg--datei-drawer (datei)
+    "Kopf von DATEI: (TITEL FILETAGS . PROPERTIES aus dem Drawer ganz oben)."
+    (with-temp-buffer
+      (insert-file-contents datei nil 0 4000)
+      (goto-char (point-min))
+      (let (props titel tags)
+        (when (looking-at-p ":PROPERTIES:")
+          (forward-line 1)
+          (while (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$")
+            (unless (equal (match-string 1) "END")
+              (push (cons (match-string 1) (match-string 2)) props))
+            (forward-line 1)))
+        (let ((case-fold-search t)
+              (start (point)))
+          (when (re-search-forward "^#\\+title:[ \t]*\\(.*\\)$" nil t)
+            (setq titel (string-trim (match-string 1))))
+          (goto-char start)
+          (when (re-search-forward "^#\\+filetags:[ \t]*\\(.*\\)$" nil t)
+            (setq tags (split-string (match-string 1) ":" t "[ \t]+"))))
+        (cons titel (cons tags (nreverse props))))))
+
+  (defun my/rpg--sessions (kampagne)
+    "Sessions der KAMPAGNE als Liste von plists, nach Nummer sortiert.
+  Session ist eine Datei mit Datei-Tag session und session_nummer im Drawer
+  (Ereignisse und Szenen haben session_nummer auch, aber nicht das Tag)."
+    (let (sessions)
+      ;; Ohne Sperrdateien (.#…), die Emacs neben geänderten Puffern anlegt
+      (dolist (datei (directory-files (my/rpg--ordner kampagne) t "\\`[^.#].*\\.org\\'"))
+        (pcase-let ((`(,titel ,tags . ,props) (my/rpg--datei-drawer datei)))
+          (when-let* (((member "session" tags))
+                      (nummer (cdr (assoc "session_nummer" props))))
+            (push (list :datei datei :titel titel
+                        :nummer (string-to-number nummer)
+                        :id (cdr (assoc "ID" props))
+                        :datum_real (cdr (assoc "datum_real" props))
+                        :datum_ingame (cdr (assoc "datum_ingame" props))
+                        :level_ups (cdr (assoc "level_ups" props)))
+                  sessions))))
+      (sort sessions (lambda (a b) (< (plist-get a :nummer) (plist-get b :nummer))))))
+
+  (defun my/rpg--letzte-session (kampagne)
+    "Daten der Session mit der höchsten Nummer (plist) oder nil.
   :termin ist der letzte eingetragene Termin, auch aus einer früheren Session."
-    (let (letzte termin)
-      (org-with-wide-buffer
-       (goto-char (point-min))
-       (while (re-search-forward "^\\* " nil t)
-         (when-let* ((nummer (org-entry-get nil "session_nummer")))
-           (let ((datum (org-entry-get nil "datum_real")))
-             (when (and datum (string-match-p "[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]" datum))
-               (setq termin datum)))
-           (when (or (null letzte)
-                     (>= (string-to-number nummer) (plist-get letzte :nummer)))
-             (setq letzte (list :nummer (string-to-number nummer)
-                                :ingame (org-entry-get nil "datum_ingame")))))))
-      (and letzte (plist-put letzte :termin termin))))
+    (let ((sessions (my/rpg--sessions kampagne)) termin)
+      (dolist (s sessions)
+        (let ((datum (plist-get s :datum_real)))
+          (when (and datum (string-match-p "[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]" datum))
+            (setq termin datum))))
+      (when-let* ((letzte (car (last sessions))))
+        (list :nummer (plist-get letzte :nummer)
+              :ingame (plist-get letzte :datum_ingame)
+              :termin termin))))
+
+  (defun my/rpg--kurztitel (titel)
+    "„Das Herz von Lorgoth“ aus „Session 07 - Das Herz von Lorgoth“."
+    (if (string-match "\\`Session [0-9]+ - \\(.+\\)\\'" titel)
+        (match-string 1 titel)
+      titel))
 
   (defun my/rpg--sessions-datei-anlegen (kampagne)
-    "Schreibt den Kopf einer neuen Sessions-Datei für KAMPAGNE in den Puffer."
+    "Schreibt den Kopf einer neuen Übersichtsdatei für KAMPAGNE in den Puffer."
     (insert ":PROPERTIES:\n:ID:       " (org-id-new) "\n:END:\n"
             "#+TITLE: " (car kampagne) " — Sessions\n"
             "#+FILETAGS: :" (plist-get (cdr kampagne) :tag) ":\n"
-            "#+STARTUP: overview\n"))
+            "#+STARTUP: overview\n\n"
+            "| Nr | Titel | Datum | Ingame |\n|----+-------+-------+--------|\n"))
+
+  (defun my/rpg--uebersicht-zeile (kampagne nummer id titel termin ingame)
+    "Trägt eine Session in die Tabelle der Übersichtsdatei der KAMPAGNE ein.
+  Die Datei bleibt ungespeichert offen."
+    (with-current-buffer (find-file-noselect (my/rpg--sessions-datei kampagne))
+      (org-with-wide-buffer
+       (when (= (buffer-size) 0)
+         (my/rpg--sessions-datei-anlegen kampagne))
+       (goto-char (point-min))
+       (unless (re-search-forward "^| *Nr *|" nil t)
+         (goto-char (point-max))
+         (unless (bolp) (insert "\n"))
+         (insert "\n| Nr | Titel | Datum | Ingame |\n|----+-------+-------+--------|\n")
+         (forward-line -1))
+       (goto-char (org-table-end))
+       (unless (bolp) (insert "\n"))
+       (insert (format "| %02d | %s | %s | %s |\n" nummer
+                       (org-link-make-string (concat "id:" id) (my/rpg--kurztitel titel))
+                       termin (or ingame "")))
+       (forward-line -1)
+       (org-table-align))))
 
   (defun my/rpg-session-neu ()
-    "Hängt eine neue Session an die Sessions-Datei der Kampagne an."
+    "Legt eine neue Session als eigene Datei an und trägt sie in die Übersicht ein."
     (interactive)
-    (let ((kampagne (my/rpg--kampagne-waehlen)))
-      (find-file (my/rpg--sessions-datei kampagne))
-      (widen)
-      (when (= (buffer-size) 0)
-        (my/rpg--sessions-datei-anlegen kampagne))
-      (let* ((letzte (my/rpg--letzte-session))
-             (nummer (if letzte (1+ (plist-get letzte :nummer)) 0))
-             (vorschlag (when-let* ((termin (plist-get letzte :termin)))
-                          (time-add (org-time-string-to-time termin) (days-to-time 14))))
-             (termin (org-read-date nil nil nil (format "Termin Session %02d: " nummer)
-                                    vorschlag))
-             (ingame (read-string (format-prompt "Ingame-Tag" (plist-get letzte :ingame))
-                                  nil nil (plist-get letzte :ingame)))
-             (titel (string-trim (read-string "Titel (optional): ")))
-             (properties `(("ID" . ,(org-id-new))
-                           ("session_nummer" . ,(format "%02d" nummer))
-                           ("datum_real" . ,termin)
-                           ("datum_ingame" . ,(or ingame ""))
-                           ("level_ups" . "False")
-                           ("kampagne" . ,(car kampagne)))))
-        (goto-char (point-max))
-        (unless (bolp) (insert "\n"))
-        (insert "\n* Session " (format "%02d" nummer)
-                (if (string-empty-p titel) "" (concat " - " titel))
-                " :session:\n:PROPERTIES:\n")
-        ;; Werte bündig wie in den vorhandenen Sessions
-        (dolist (p properties)
-          (insert (format "%-16s %s\n" (concat ":" (car p) ":") (cdr p))))
-        (insert ":END:\n")
-        (let ((erste (point)))
-          (dolist (u my/rpg-session-ueberschriften)
-            (insert "** " u "\n\n"))
-          (goto-char erste)
-          (forward-line 1))
-        (org-fold-show-entry)
-        (when (fboundp 'org-fold-show-subtree) (org-fold-show-subtree))
-        (message "Session %02d angelegt (noch nicht gespeichert)" nummer))))
+    (let* ((kampagne (my/rpg--kampagne-waehlen))
+           (letzte (my/rpg--letzte-session kampagne))
+           (nummer (if letzte (1+ (plist-get letzte :nummer)) 0))
+           (vorschlag (when-let* ((termin (plist-get letzte :termin)))
+                        (time-add (org-time-string-to-time termin) (days-to-time 14))))
+           (termin (org-read-date nil nil nil (format "Termin Session %02d: " nummer)
+                                  vorschlag))
+           (ingame (read-string (format-prompt "Ingame-Tag" (plist-get letzte :ingame))
+                                nil nil (plist-get letzte :ingame)))
+           (kurz (string-trim (read-string "Titel (optional): ")))
+           (titel (concat (format "Session %02d" nummer)
+                          (if (string-empty-p kurz) "" (concat " - " kurz))))
+           (name (concat (string-trim
+                          (replace-regexp-in-string
+                           " +" " " (replace-regexp-in-string "[/\\\\:*?\"<>|]" "" titel)))
+                         ".org"))
+           (datei (expand-file-name name (my/rpg--ordner kampagne)))
+           (id (org-id-new))
+           (uebersicht (my/rpg--sessions-datei kampagne))
+           ;; #+CATEGORY und #+STARTUP wie in der Übersicht
+           (kopf (and (file-exists-p uebersicht)
+                      (with-temp-buffer
+                        (insert-file-contents uebersicht nil 0 2000)
+                        (let (werte)
+                          (dolist (k '("CATEGORY" "STARTUP") (nreverse werte))
+                            (goto-char (point-min))
+                            (when (re-search-forward
+                                   (concat "^#\\+" k ":[ \t]*\\(.*?\\)[ \t]*$") nil t)
+                              (push (cons k (match-string 1)) werte)))))))
+           (properties `(("ID" . ,id)
+                         ("session_nummer" . ,(format "%02d" nummer))
+                         ("datum_real" . ,termin)
+                         ("datum_ingame" . ,(or ingame ""))
+                         ("level_ups" . "False")
+                         ("kampagne" . ,(car kampagne)))))
+      ;; Dateinamen müssen in ganz org-roam eindeutig sein (Icespire hat
+      ;; Sessions ohne Titel, z. B. „Session 51.org“).
+      (when-let* ((gleich (directory-files-recursively
+                           org-roam-directory (concat "\\`" (regexp-quote name) "\\'"))))
+        (user-error "%s gibt es schon: %s (anderen Titel wählen)" name (car gleich)))
+      (find-file datei)
+      (insert ":PROPERTIES:\n")
+      ;; Werte bündig wie in den vorhandenen Sessions
+      (dolist (p properties)
+        (insert (format "%-16s %s\n" (concat ":" (car p) ":") (cdr p))))
+      (insert ":END:\n#+TITLE: " titel "\n"
+              "#+FILETAGS: :" (plist-get (cdr kampagne) :tag) ":session:\n")
+      (dolist (k kopf)
+        (insert "#+" (car k) ": " (cdr k) "\n"))
+      (insert "\n")
+      (let ((erste (point)))
+        (dolist (u my/rpg-session-ueberschriften)
+          (insert "* " u "\n\n"))
+        (goto-char erste)
+        (forward-line 1))
+      (my/rpg--uebersicht-zeile kampagne nummer id titel termin ingame)
+      (message "Session %02d angelegt und in die Übersicht eingetragen (beides noch nicht gespeichert)"
+               nummer)))
+
+  ;;; Dynamic Block für Sessiontabellen
+
+  ;; #+BEGIN: rpg-sessions :kampagne "Fluch des Strahd" :level-ups t
+  ;; Tabelle aller Sessions der Kampagne aus den Drawern der Session-Dateien
+  ;; (columnview kann nur eine Datei lesen). Ohne :kampagne gilt die Kampagne
+  ;; der Datei. Mit :level-ups t nur Sessions mit level_ups True.
+  (defun org-dblock-write:rpg-sessions (params)
+    "Schreibt die Sessiontabelle (siehe Abschnitt Rollenspiel-Vorlagen)."
+    (let* ((name (plist-get params :kampagne))
+           (kampagne (if name (assoc name my/rpg-kampagnen) (my/rpg--kampagne-hier)))
+           (nur-level-ups (plist-get params :level-ups)))
+      (unless kampagne (user-error "Unbekannte Kampagne: %s" name))
+      (insert (if nur-level-ups
+                  "| Session | Termin | Ingame |\n|-\n"
+                "| Session | Termin | Ingame | Level-Up |\n|-\n"))
+      (dolist (s (my/rpg--sessions kampagne))
+        (when (or (not nur-level-ups)
+                  (equal (plist-get s :level_ups) "True"))
+          (insert "| " (org-link-make-string (concat "id:" (plist-get s :id))
+                                             (plist-get s :titel))
+                  " | " (or (plist-get s :datum_real) "")
+                  " | " (or (plist-get s :datum_ingame) ""))
+          (unless nur-level-ups
+            (insert " | " (or (plist-get s :level_ups) "")))
+          (insert " |\n")))
+      (delete-char -1)
+      (org-table-align)))
 
   ;;; Tasten
 
