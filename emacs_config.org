@@ -393,6 +393,8 @@ Rollenspiel-Vorlagen (Abschnitt Rollenspiel-Vorlagen):
 Org-Side-Tree (Abschnitt Org-Side-Tree):
 + Gliederung als Leiste links, =F8= schaltet sie in Org-Puffern ein und aus; Breite 45, Narrowing beim Sprung, =TAB= klappt in der Leiste
 + Org-Side-Tree: Narrowing beim Sprung wieder aus, der ganze Text bleibt sichtbar
+Tags in der Notizsuche (Abschnitt „Tags in der Notizsuche“):
++ =C-c r f= und =C-c r i=: =#= vor einem Wort sucht in den Tags (Orderless-Stil =orderless-annotation=), z. B. =#cos session 20=
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -2077,6 +2079,39 @@ Datum schon in =EXPORT_DATE=.
           ""))
       (setq org-roam-node-annotation-function #'my/org-roam-tags-anmerkung)
   #+end_src
+
+*** Tags in der Notizsuche
+Bei =C-c r f= (und =C-c r i=) stehen die Tags rechts neben dem Titel (siehe
+oben, =my/org-roam-tags-anmerkung=). Mit =#= vor einem Wort sucht Orderless in
+diesen Tags statt im Titel: =#cos session 20= findet Session 20 von Fluch des
+Strahd, =#npc #cos= alle NPCs der Kampagne.
+
+Wie es funktioniert:
+- Orderless (Abschnitt Vertico) teilt die Eingabe an den Leerzeichen in Wörter
+  und sucht jedes einzeln, in beliebiger Reihenfolge. Normalerweise nur im
+  Kandidaten selbst, hier also im Titel.
+- Die Tags sind keine Teile des Titels, sondern eine Anmerkung (Annotation).
+  Orderless kann auch darin suchen, mit dem Stil =orderless-annotation=. Welcher
+  Stil gilt, steuert ein Zeichen am Anfang (oder Ende) des Worts, festgelegt in
+  der Liste =orderless-affix-dispatch-alist=. Von Haus aus ist das =&=, also
+  =&cos=. Ich hänge =#= zusätzlich an, weil die Tags mit =#= angezeigt werden
+  und ich das von Obsidian gewohnt bin. Orderless nimmt das =#= weg und sucht
+  =cos= in der Anmerkung „#cos #session“.
+- Warum nicht die Tags in den Titel der Liste schreiben
+  (=org-roam-node-display-template=)? Dann wäre der gespeicherte Eintrag in der
+  History (=org-roam-node-history=) Titel plus Tags. Ändern sich die Tags einer
+  Notiz, passt er nicht mehr, und sie rutscht in der Liste nach unten. Genau
+  deshalb steht dort nur noch =${title}= (siehe Kommentar oben).
+- =add-to-list= hängt das Paar =(?# . orderless-annotation)= an die Liste an.
+  =?#= ist in Emacs Lisp das Zeichen =#=. =with-eval-after-load= wartet, bis
+  Orderless geladen ist, weil es die Liste vorher nicht gibt.
+- Nebenwirkung: Auch in anderen Listen (z. B. =M-x=) sucht ein Wort mit =#= am
+  Anfang oder Ende in den Anmerkungen. Wörter wie =C#= würden dort also anders
+  gesucht.
+#+begin_src emacs-lisp :tangle "init.el"
+  (with-eval-after-load 'orderless
+    (add-to-list 'orderless-affix-dispatch-alist (cons ?# #'orderless-annotation)))
+#+end_src
 
 *** Menü für Org-Roam  
 =C-c r t= / =C-c r T= fügen Tags zur Notiz hinzu bzw. entfernen sie
