@@ -395,6 +395,7 @@ Org-Side-Tree (Abschnitt Org-Side-Tree):
 + Org-Side-Tree: Narrowing beim Sprung wieder aus, der ganze Text bleibt sichtbar
 Tags in der Notizsuche (Abschnitt „Tags in der Notizsuche“):
 + =C-c r f= und =C-c r i=: =#= vor einem Wort sucht in den Tags (Orderless-Stil =orderless-annotation=), z. B. =#cos session 20=
+Rollenspiel-Vorlagen: Ingame-Tag einheitlich, eine reine Zahl wird zu „Tag 5“ (=my/rpg--ingame-tag=, bei Sessions und bei =datum_ingame= von Ereignissen)
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -2709,7 +2710,7 @@ steht im Text.
 - *Feldarten:* =:titel= (Titel der Notiz), =:kampagne= (Name der Kampagne),
   =:fest= (fester Wert, keine Frage), =:links= (Auswahl unter den Notizen der
   Kampagne mit diesem Tag, ergibt ID-Links, mehrere mit Komma), =:wahl= (feste
-  Werte plus die schon vorhandenen), =:frei= (freier Text). Ohne Angabe gibt es
+  Werte plus die schon vorhandenen), =:frei= (freier Text, mit =:ingame t= wird eine reine Zahl zu „Tag 5“). Ohne Angabe gibt es
   die in der Kampagne schon benutzten Werte zur Auswahl. =RET= ohne Eingabe
   lässt das Feld leer oder nimmt die =:vorgabe=.
 - Ereignis und Szene teilen sich eine Vorlage. =typ= entscheidet über das Tag
@@ -2781,7 +2782,7 @@ steht im Text.
                          (ort :links "ort")
                          (beteiligte :links "npc")
                          (session_nummer :frei t)
-                         (datum_ingame :frei t)
+                         (datum_ingame :frei t :ingame t)
                          (kampagne :kampagne t))
                 :ueberschriften ("Worum es geht" "Ablauf" "Folgen" "Aus dem Buch"))
       ;; Alles, was kein NPC, Ort oder Ereignis ist (Gegenstände, Gruppen,
@@ -2853,6 +2854,14 @@ steht im Text.
                      titel))
                  auswahl ", ")))
 
+  (defun my/rpg--ingame-tag (eingabe)
+    "Ingame-Tag einheitlich: „5“ wird zu „Tag 5“, „3 / 4“ zu „Tag 3 / 4“.
+  Alles andere (z. B. „Tag 5“, „Tag X“) bleibt, wie es ist."
+    (let ((wert (string-trim (or eingabe ""))))
+      (if (string-match-p "\\`[0-9]+\\( */ *[0-9]+\\)?\\'" wert)
+          (concat "Tag " wert)
+        wert)))
+
   (defun my/rpg--feld-abfragen (kampagne feld optionen titel)
     "Wert für FELD mit OPTIONEN (siehe `my/rpg-typen') bei der Notiz TITEL."
     (let ((vorgabe (plist-get optionen :vorgabe))
@@ -2864,7 +2873,8 @@ steht im Text.
        ((plist-get optionen :links)
         (my/rpg--links-abfragen kampagne prompt (plist-get optionen :links)))
        ((plist-get optionen :frei)
-        (read-string (format-prompt prompt vorgabe) nil nil vorgabe))
+        (let ((wert (read-string (format-prompt prompt vorgabe) nil nil vorgabe)))
+          (if (plist-get optionen :ingame) (my/rpg--ingame-tag wert) wert)))
        (vorgabe
         (completing-read (format-prompt prompt vorgabe)
                          (delete-dups (append (plist-get optionen :wahl)
@@ -3166,8 +3176,10 @@ steht im Text.
                         (time-add (org-time-string-to-time termin) (days-to-time 14))))
            (termin (org-read-date nil nil nil (format "Termin Session %02d: " nummer)
                                   vorschlag))
-           (ingame (read-string (format-prompt "Ingame-Tag" (plist-get letzte :ingame))
-                                nil nil (plist-get letzte :ingame)))
+           (ingame (my/rpg--ingame-tag
+                    (read-string (format-prompt "Ingame-Tag (Zahl genügt)"
+                                                (plist-get letzte :ingame))
+                                 nil nil (plist-get letzte :ingame))))
            (eingabe (string-trim (or (org-roam-node-title org-roam-capture--node) "")))
            (titel (cond ((string-empty-p eingabe) (format "Session %02d" nummer))
                         ((string-match-p "\\`Session [0-9]+" eingabe) eingabe)
