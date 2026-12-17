@@ -402,7 +402,8 @@ Startseite (Abschnitt Startseite):
 + eigener Puffer =*Start*= statt Begrüßungsbildschirm, beim Start und bei =emacsclient -c=; =F5= oder =C-c h= holt ihn zurück
 + Heute (Termine, Aufgaben, Geburtstage, GTD-Zähler), Wetterzeile, =Agenda.org= / =Bookmarks.org=, die letzten fünf Dateien mit =#+title:= statt Dateiname, Neu anlegen (Blog, Termin, Aufgabe, Roam-Notiz), Mail und Feeds mit Zahl der ungelesenen, Git-Status der beiden Repos
 + Git-Status: neuer =jan/git-status-geaendert-hook= (Abschnitt „Git-Status: nicht committet / nicht gepusht“)
-+ Startseite: einfarbige Symbole vor den Überschriften (◷ ▤ ↺ ✚ ➜ ⎇) und Trennlinien zwischen den Bereichen
++ Startseite: einfarbige Symbole vor den Überschriften (◷ ▤ ↺ ✚ ➜ ⎇), zwei Leerzeilen zwischen den Bereichen
++ Startseite: =?= öffnet das Emacs-Hilfe-Menü (=help-for-help=); Emacs-Version und Startzeit ganz unten im Fenster
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -5987,7 +5988,8 @@ Aufbau von oben nach unten:
 7. *Öffnen*: Mail und Feeds mit der Zahl der ungelesenen, Roam-Suche, Wetter
 8. *Repos*: Git-Status von =emacs_config= und =~/emacs= wie in der Modeline
    (=●= nicht committet, =↑= nicht gepusht, =↓= zum Pullen)
-9. Fußzeile: Konfiguration, Handbuch, Emacs-Version und Startzeit
+9. Fußzeile: Konfiguration, Handbuch, Emacs-Hilfe, ganz unten im Fenster
+   Emacs-Version und Startzeit
 
 | Taste       | Was                                                  |
 |-------------+------------------------------------------------------|
@@ -6000,6 +6002,7 @@ Aufbau von oben nach unten:
 | =w=         | Wetter für 48 Stunden                                |
 | =F12=       | GTD-Cockpit                                          |
 | =c= / =h=     | Konfiguration / Handbuch öffnen                      |
+| =?=         | Emacs-Hilfe-Menü (=help-for-help=, wie =C-h C-h=)       |
 | =g=         | alles neu abfragen                                   |
 | =TAB=       | zum nächsten Eintrag (=S-TAB= zurück), =RET= öffnet    |
 | =q=         | Startseite schließen                                 |
@@ -6056,9 +6059,12 @@ Datei, ohne Startseite daneben.
 #+end_src
 
 *** Darstellung
-Jeder Bereich beginnt mit einem einfarbigen Symbol und seinem Namen, dahinter
-eine dünne Linie bis zum rechten Rand (Spalte 78). Das trennt die Bereiche,
-ohne Platz zu kosten. Die Symbole sind normale Unicode-Zeichen aus Noto Sans
+Jeder Bereich beginnt mit einem einfarbigen Symbol und seinem Namen. Zwischen
+den Bereichen stehen zwei Leerzeilen. Trennlinien aus ─ gab es kurz, sie sahen
+aber unruhig aus: Die größere Schrift der Überschrift und die Symbole aus
+anderen Schriften machten jede Linie unterschiedlich lang. Die Zeile mit
+Emacs-Version und Startzeit steht ganz unten im Fenster; ändert sich die
+Fenstergröße, rückt sie mit. Die Symbole sind normale Unicode-Zeichen aus Noto Sans
 Symbols bzw. DejaVu (=fonts-noto-core= steht in =debian-pakete.txt=), keine
 Nerd-Font, die nicht auf jedem Rechner installiert ist. Ausgesucht sind nur
 Zeichen, die Emacs nicht als Farb-Emoji zeigt (also z. B. kein ✉ oder ☀).
@@ -6072,13 +6078,6 @@ Zeichen, die Emacs nicht als Farb-Emoji zeigt (also z. B. kein ✉ oder ☀).
 | Öffnen           | ➜      |
 | Repos            | ⎇      |
 #+begin_src emacs-lisp :tangle "init.el"
-  (defvar my/start-linie-bis 78
-    "Bis zu dieser Spalte reichen die Trennlinien hinter den Überschriften.")
-
-  (defface my/start-linie
-    '((t :inherit shadow))
-    "Trennlinien der Startseite.")
-
   (defface my/start-ueberschrift
     '((t :inherit (bold font-lock-keyword-face) :height 1.1))
     "Abschnittsüberschriften der Startseite.")
@@ -6104,11 +6103,8 @@ Zeichen, die Emacs nicht als Farb-Emoji zeigt (also z. B. kein ✉ oder ☀).
               (format-time-string "%V"))))
 
   (defun my/start--ueberschrift (symbol text)
-    "Überschrift „SYMBOL  TEXT ────“ mit Linie bis `my/start-linie-bis'."
-    (insert "\n  " (propertize (concat symbol "  " text) 'face 'my/start-ueberschrift)
-            " ")
-    (insert (propertize (make-string (max 3 (- my/start-linie-bis (current-column))) ?─)
-                        'face 'my/start-linie)
+    "Überschrift „SYMBOL  TEXT“ mit zwei Leerzeilen davor."
+    (insert "\n\n  " (propertize (concat symbol "  " text) 'face 'my/start-ueberschrift)
             "\n"))
 
   (defun my/start--taste (taste)
@@ -6616,22 +6612,29 @@ Passwortabfrage hängen bleibt.
       (my/start--ueberschrift "⎇" "Repos")
       (my/start--git-zeichnen)
 
-      ;; Fußzeile, mit einer Linie über die ganze Breite abgetrennt
-      (insert "\n  " (propertize (make-string (- my/start-linie-bis 2) ?─)
-                                 'face 'my/start-linie)
-              "\n  ")
+      ;; Fußzeile
+      (insert "\n\n\n  ")
       (my/start--knopf "c" "Konfiguration" #'open-emacs-config)
       (insert "   ")
       (my/start--knopf "h" "Handbuch" #'my/start-handbuch)
       (insert "   ")
+      (my/start--knopf "?" "Emacs-Hilfe" #'help-for-help)
+      (insert "   ")
       (my/start--knopf "g" "Aktualisieren" #'my/start-aktualisieren)
       (insert "   ")
       (my/start--knopf "q" "Schließen" #'quit-window)
-      (insert "\n  "
+      (insert "\n")
+      ;; Version und Startzeit ganz unten im Fenster. Die Überschriften und
+      ;; die Kopfzeile sind etwas größer als normale Zeilen, deshalb zwei
+      ;; Zeilen Reserve; ist das Fenster zu klein, mindestens zwei Leerzeilen.
+      (let* ((fenster (get-buffer-window (current-buffer) t))
+             (hoehe (if fenster (window-body-height fenster) 0))
+             (frei (- hoehe (line-number-at-pos) 3)))
+        (insert (make-string (max 2 frei) ?\n)))
+      (insert "  "
               (propertize (format "GNU Emacs %s · gestartet in %s"
                                   emacs-version (emacs-init-time "%.2f s"))
-                          'face 'shadow)
-              "\n")))
+                          'face 'shadow))))
 
   (defun my/start--neu-zeichnen ()
     "Zeichnet die Startseite neu (gebündelt), wenn es sie gibt.
@@ -6716,6 +6719,7 @@ der Server ebenfalls =initial-buffer-choice=, dort ist noch keine Datei offen.
     "c" #'open-emacs-config
     "h" #'my/start-handbuch
     "g" #'my/start-aktualisieren
+    "?" #'help-for-help
     "TAB" #'forward-button
     "<backtab>" #'backward-button)
 
@@ -6724,7 +6728,10 @@ der Server ebenfalls =initial-buffer-choice=, dort ist noch keine Datei offen.
     (hl-line-mode 1)
     (setq-local truncate-lines t
                 revert-buffer-function #'my/start-aktualisieren)
-    (add-hook 'window-buffer-change-functions #'my/start--angezeigt nil t))
+    (add-hook 'window-buffer-change-functions #'my/start--angezeigt nil t)
+    ;; Neue Fenstergröße: Versionszeile wieder an den unteren Rand
+    (add-hook 'window-size-change-functions
+              (lambda (_) (my/start--neu-zeichnen)) nil t))
 
   (defun my/start--puffer ()
     "Puffer der Startseite, bei Bedarf neu angelegt."
