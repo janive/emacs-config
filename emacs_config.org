@@ -404,6 +404,7 @@ Startseite (Abschnitt Startseite):
 + Git-Status: neuer =jan/git-status-geaendert-hook= (Abschnitt „Git-Status: nicht committet / nicht gepusht“)
 + Startseite: einfarbige Symbole vor den Überschriften (◷ ▤ ↺ ✚ ➜ ⎇), zwei Leerzeilen zwischen den Bereichen
 + Startseite: =?= öffnet das Emacs-Hilfe-Menü (=help-for-help=); Emacs-Version und Startzeit ganz unten im Fenster
++ Startseite: Git-Hinweise der Repos (●, ↑, ↓) in normaler Schrift statt gelb/rot
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -6459,6 +6460,9 @@ committet / nicht gepusht“). Sobald dort ein neuer Stand ankommt, meldet
 Repos mit FETCH in =my/start-repos= einmal pro Sitzung den Stand vom Server.
 =BatchMode= und =GIT_TERMINAL_PROMPT=0= verhindern, dass dabei eine
 Passwortabfrage hängen bleibt.
+Anders als in der Modeline stehen die Hinweise hier in normaler Schrift, nicht
+gelb und rot: Auf der Startseite sind sie eine Erinnerung, keine Warnung. Nur
+„✓ alles committet und gepusht“ ist grün.
 #+begin_src emacs-lisp :tangle "init.el"
   (defun my/start--repos ()
     "Die Repos aus `my/start-repos', die es hier als Git-Repo gibt."
@@ -6510,16 +6514,13 @@ Passwortabfrage hängen bleibt.
                     (delq nil
                           (list
                            (when (> geaendert 0)
-                             (propertize (format "●%d nicht committet" geaendert)
-                                         'face 'warning))
+                             (format "●%d nicht committet" geaendert))
                            (cond ((not upstream)
-                                  (propertize "↑? kein Upstream" 'face 'error))
+                                  "↑? kein Upstream")
                                  ((> voraus 0)
-                                  (propertize (format "↑%d nicht gepusht" voraus)
-                                              'face 'error)))
+                                  (format "↑%d nicht gepusht" voraus)))
                            (when (> zurueck 0)
-                             (propertize (format "↓%d zum Pullen" zurueck)
-                                         'face 'success))))
+                             (format "↓%d zum Pullen" zurueck))))
                     " · ")))))
             (insert "\n"))))))
 
