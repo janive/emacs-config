@@ -405,6 +405,7 @@ Startseite (Abschnitt Startseite):
 + Startseite: einfarbige Symbole vor den Überschriften (◷ ▤ ↺ ✚ ➜ ⎇), zwei Leerzeilen zwischen den Bereichen
 + Startseite: =?= öffnet das Emacs-Hilfe-Menü (=help-for-help=); Emacs-Version und Startzeit ganz unten im Fenster
 + Startseite: Git-Hinweise der Repos (●, ↑, ↓) in normaler Schrift statt gelb/rot
+Org-Roam: =M-x my/org-roam-db-sync-erzwingen= baut die Datenbank komplett neu (wie =C-u M-x org-roam-db-sync=), Abschnitt „Datenbank komplett neu aufbauen“
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -2128,7 +2129,24 @@ Wie es funktioniert:
     (add-to-list 'orderless-affix-dispatch-alist (cons ?# #'orderless-annotation)))
 #+end_src
 
-*** Menü für Org-Roam  
+*** Datenbank komplett neu aufbauen
+=M-x my/org-roam-db-sync-erzwingen= baut die Roam-Datenbank von Grund auf neu,
+wie =C-u M-x org-roam-db-sync=. Ohne =C-u= liest =org-roam-db-sync= nur Dateien
+neu ein, deren Prüfsumme sich geändert hat. Das reicht nicht, wenn die
+Datenbank Müll enthält, der nicht an einer geänderten Datei hängt (z. B. nach
+einem Org-Roam-Update mit neuem Datenbankschema oder wenn Synology Drive
+Dateien verschoben hat). Mit =force= löscht Org-Roam die Datenbank und liest
+alle Dateien neu ein. Eine Tastenbelegung braucht es dafür nicht, der Befehl
+ist selten nötig.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/org-roam-db-sync-erzwingen ()
+    "Roam-Datenbank komplett neu aufbauen (wie C-u M-x org-roam-db-sync)."
+    (interactive)
+    (require 'org-roam)
+    (org-roam-db-sync 'force))
+#+end_src
+
+*** Menü für Org-Roam
 =C-c r t= / =C-c r T= fügen Tags zur Notiz hinzu bzw. entfernen sie
 (=org-roam-tag-add= / =org-roam-tag-remove=). Sie wirken auf den Knoten am
 Cursor: In einer Überschrift mit eigener ID ändern sie deren Tags, sonst die
