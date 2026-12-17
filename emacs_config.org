@@ -137,6 +137,7 @@
   - [[#automatischer-export-beim-speichern][Automatischer Export beim Speichern]]
   - [[#export-des-blogs][Export des Blogs]]
   - [[#export-der-rezeptsammlung][Export der Rezeptsammlung]]
+- [[#startseite][Startseite]]
 - [[#übernahmen-aus-newcomers-presets][Übernahmen aus newcomers-presets]]
   - [[#bearbeiten-und-auswahl][Bearbeiten und Auswahl]]
   - [[#anzeige-und-fenster][Anzeige und Fenster]]
@@ -396,6 +397,11 @@ Org-Side-Tree (Abschnitt Org-Side-Tree):
 Tags in der Notizsuche (Abschnitt „Tags in der Notizsuche“):
 + =C-c r f= und =C-c r i=: =#= vor einem Wort sucht in den Tags (Orderless-Stil =orderless-annotation=), z. B. =#cos session 20=
 Rollenspiel-Vorlagen: Ingame-Tag einheitlich, eine reine Zahl wird zu „Tag 5“ (=my/rpg--ingame-tag=, bei Sessions und bei =datum_ingame= von Ereignissen)
+** 2026-12-17
+Startseite (Abschnitt Startseite):
++ eigener Puffer =*Start*= statt Begrüßungsbildschirm, beim Start und bei =emacsclient -c=; =F5= oder =C-c h= holt ihn zurück
++ Heute (Termine, Aufgaben, Geburtstage, GTD-Zähler), Wetterzeile, =Agenda.org= / =Bookmarks.org=, die letzten fünf Dateien mit =#+title:= statt Dateiname, Neu anlegen (Blog, Termin, Aufgabe, Roam-Notiz), Mail und Feeds mit Zahl der ungelesenen, Git-Status der beiden Repos
++ Git-Status: neuer =jan/git-status-geaendert-hook= (Abschnitt „Git-Status: nicht committet / nicht gepusht“)
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -1277,6 +1283,10 @@ So bleibt das Tippen flüssig (gemessen): ~git status~ läuft im Hintergrund, da
     "So viele Sekunden muss die letzte Abfrage mindestens alt sein,
 bevor ein Buffer- oder Fokuswechsel neu fragt.")
 
+  (defvar jan/git-status-geaendert-hook nil
+    "Läuft, wenn für ein Repo ein neuer Git-Status angekommen ist
+(z. B. für die Startseite).")
+
   (defvar-local jan/git-status--wurzel 'unbekannt
     "Repo-Wurzel dieses Buffers, nil außerhalb von Git.")
 
@@ -1334,7 +1344,8 @@ Ohne ERZWINGEN nur, wenn die letzte Abfrage älter als
                           (jan/git-status--auswerten
                            (with-current-buffer puffer (buffer-string)))
                           jan/git-status--cache)
-                 (force-mode-line-update t))
+                 (force-mode-line-update t)
+                 (run-hooks 'jan/git-status-geaendert-hook))
                (kill-buffer puffer))))))))
 
   (defun jan/git-status-alle-aktualisieren ()
@@ -5951,6 +5962,772 @@ Hiermit deploye ich mein Blog direkt aus Emacs.
           (message "Rezeptsammlung erfolgreich veröffentlicht!")
         (error "Fehler beim Upload! Details im Buffer *Shell Command Output*."))))
 #+END_SRC
+
+* Startseite
+Eigene Startseite im Puffer =*Start*=, statt des Emacs-Begrüßungsbildschirms
+und statt =*scratch*=. Sie erscheint beim Start von Emacs und in neuen Fenstern
+über =emacsclient -c=. =F5= oder =C-c h= („Home“) holt sie jederzeit zurück.
+
+Warum selbst gebaut und nicht das Paket =dashboard=: Die Seite ruft meine
+eigenen Befehle direkt auf (Capture-Vorlagen =B=, =k=, =t=, Feed-Übersicht,
+GTD-Cockpit, Wetter), ist durchgehend deutsch und braucht kein weiteres Paket.
+
+Aufbau von oben nach unten:
+1. Kopfzeile: Rechner, Datum, Kalenderwoche
+2. Wetter in einer Zeile: jetzt, heute, morgen, Sonnenauf- und -untergang
+3. *Heute*: Termine, geplante und überfällige Aufgaben aus der Agenda, dazu
+   Geburtstage und Feiertage. Darunter die Zähler aus dem GTD-Cockpit
+4. *Dateien*: =Agenda.org= und =Bookmarks.org=
+5. *Zuletzt geöffnet*: die letzten fünf Dateien. Bei Org-Dateien steht der
+   =#+title:= statt des Dateinamens da (Roam-Notizen heißen sonst nur
+   =20261127134716-…=), dahinter grau der Ordner. Die Maus über dem Eintrag
+   zeigt den ganzen Pfad
+6. *Neu anlegen*: Blogeintrag, Termin, Aufgabe, Roam-Notiz
+7. *Öffnen*: Mail und Feeds mit der Zahl der ungelesenen, Roam-Suche, Wetter
+8. *Repos*: Git-Status von =emacs_config= und =~/emacs= wie in der Modeline
+   (=●= nicht committet, =↑= nicht gepusht, =↓= zum Pullen)
+9. Fußzeile: Konfiguration, Handbuch, Emacs-Version und Startzeit
+
+| Taste       | Was                                                  |
+|-------------+------------------------------------------------------|
+| =F5=, =C-c h= | Startseite öffnen (global)                           |
+| =a= / =b=     | =Agenda.org= / =Bookmarks.org= öffnen                    |
+| =1= … =5=     | eine der zuletzt geöffneten Dateien                  |
+| =B= =k= =t=     | neuer Blogeintrag, Termin, Aufgabe (wie beim Capture) |
+| =n= / =s=     | neue Roam-Notiz / Roam-Notiz suchen                  |
+| =m= / =f=     | Mail (mu4e) / Feed-Übersicht                         |
+| =w=         | Wetter für 48 Stunden                                |
+| =F12=       | GTD-Cockpit                                          |
+| =c= / =h=     | Konfiguration / Handbuch öffnen                      |
+| =g=         | alles neu abfragen                                   |
+| =TAB=       | zum nächsten Eintrag (=S-TAB= zurück), =RET= öffnet    |
+| =q=         | Startseite schließen                                 |
+
+Damit der Start nicht langsamer wird, holt die Seite alles, was dauert, erst
+nach dem Aufbau: Mail per =mu find= im Hintergrund, Wetter per Open-Meteo im
+Hintergrund (höchstens alle 30 Minuten), Heute und Zähler, sobald Emacs kurz
+untätig ist. Bis dahin steht dort „…“. Kommt man auf die Seite zurück, baut sie
+sich neu auf (neue zuletzt geöffnete Dateien, Zähler). Beim ersten Aufruf holt
+=git fetch= einmal den Stand von =emacs_config= vom Server, damit =↓= zeigt,
+ob ein anderer Rechner etwas gepusht hat. Das läuft ohne Rückfrage
+(=BatchMode=): Fehlt der SSH-Schlüssel, bleibt =↓= einfach auf dem alten Stand.
+
+Wird Emacs mit einer Datei gestartet (=emacs datei.org=), öffnet sich nur die
+Datei, ohne Startseite daneben.
+
+*** Einstellungen und Zwischenspeicher
+#+begin_src emacs-lisp :tangle "init.el"
+  (defvar my/start-puffername "*Start*")
+
+  (defvar my/start-agenda-datei "~/emacs/org/Agenda.org")
+  (defvar my/start-bookmarks-datei "~/emacs/org/Bookmarks.org")
+  (defvar my/start-handbuch
+    "~/emacs/org-roam/20261127134716-jans_emacs_handbuch.org")
+
+  (defvar my/start-anzahl-dateien 5
+    "So viele zuletzt geöffnete Dateien zeigt die Startseite.")
+
+  (defvar my/start-dateien-ausblenden
+    '("/elpa/" "/\\.config/emacs/" "/init\\.el\\'" "/bookmarks\\'"
+      "COMMIT_EDITMSG\\'" "\\`/tmp/" "/\\.git/")
+    "Dateien, die nicht unter „Zuletzt geöffnet“ stehen sollen.")
+
+  (defvar my/start-mail-abfrage
+    "maildir:/mailbox/INBOX AND flag:unread AND NOT flag:trashed"
+    "Dieselbe Abfrage wie das mu4e-Bookmark „Posteingang ungelesen“.")
+
+  (defvar my/start-repos
+    '(("~/git/emacs_config/" . t) ("~/emacs/" . nil))
+    "Repos für den Git-Status: (ORDNER . FETCH).
+  Bei FETCH holt die Startseite einmal pro Sitzung den Stand vom Server.
+  Ordner ohne .git (z. B. ~/emacs auf venus und mars) fallen weg.")
+
+  ;; Zwischenspeicher, gefüllt von den Abfragen im Hintergrund.
+  ;; nil heißt „noch nicht da“, dann steht „…“ auf der Seite.
+  (defvar my/start--mail nil "Ungelesene Mails oder `fehler'.")
+  (defvar my/start--feeds nil "Ungelesene Feed-Artikel.")
+  (defvar my/start--heute nil "Einträge für heute, siehe `my/start--heute-holen'.")
+  (defvar my/start--gtd nil "(EINGANG ÜBERFÄLLIG) aus den GTD-Zählern.")
+  (defvar my/start--wetter nil "Wetterdaten von Open-Meteo (alist) oder `fehler'.")
+  (defvar my/start--wetter-zeit 0 "Zeitpunkt der letzten Wetterabfrage.")
+  (defvar my/start--fetch-erledigt nil "Nicht-nil, wenn git fetch schon lief.")
+  (defvar my/start--neu-timer nil)
+#+end_src
+
+*** Darstellung
+#+begin_src emacs-lisp :tangle "init.el"
+  (defface my/start-ueberschrift
+    '((t :inherit (bold font-lock-keyword-face) :height 1.1))
+    "Abschnittsüberschriften der Startseite.")
+
+  (defface my/start-kopf
+    '((t :inherit bold :height 1.3))
+    "Kopfzeile der Startseite.")
+
+  (defconst my/start--wochentage
+    ["Sonntag" "Montag" "Dienstag" "Mittwoch" "Donnerstag" "Freitag" "Samstag"])
+  (defconst my/start--monate
+    ["Januar" "Februar" "März" "April" "Mai" "Juni" "Juli" "August"
+     "September" "Oktober" "November" "Dezember"])
+
+  (defun my/start--datum ()
+    "„Donnerstag, 17. Dezember 2026 · KW 51“, unabhängig von der Locale."
+    (let ((z (decode-time)))
+      (format "%s, %d. %s %d · KW %s"
+              (aref my/start--wochentage (decoded-time-weekday z))
+              (decoded-time-day z)
+              (aref my/start--monate (1- (decoded-time-month z)))
+              (decoded-time-year z)
+              (format-time-string "%V"))))
+
+  (defun my/start--ueberschrift (text)
+    (insert "\n  " (propertize text 'face 'my/start-ueberschrift) "\n"))
+
+  (defun my/start--taste (taste)
+    (propertize (format " %s " taste) 'face 'help-key-binding))
+
+  (defun my/start--knopf (taste text befehl &optional hilfe face)
+    "Fügt [TASTE] TEXT als Knopf ein, der BEFEHL aufruft."
+    (when taste (insert (my/start--taste taste) " "))
+    (insert-text-button text
+                        'action (lambda (_) (call-interactively befehl))
+                        'follow-link t
+                        'face (or face 'link)
+                        'help-echo hilfe))
+
+  (defun my/start--spalte (spalte)
+    "Mit Leerzeichen bis SPALTE auffüllen (mindestens eins)."
+    (insert (make-string (max 1 (- spalte (current-column))) ?\s)))
+
+  (defun my/start--zahl (wert einheit &optional face)
+    "WERT als „3 EINHEIT“; nil wird zu „…“, `fehler' zu „?“."
+    (cond ((null wert) (propertize "…" 'face 'shadow))
+          ((eq wert 'fehler) (propertize "?" 'face 'shadow))
+          ((zerop wert) (propertize (format "keine %s" einheit) 'face 'shadow))
+          (t (propertize (format "%d %s" wert einheit) 'face (or face 'bold)))))
+#+end_src
+
+*** Zuletzt geöffnete Dateien mit Titel
+Bei Org-Dateien wird der =#+title:= gezeigt. Dafür liest die Startseite nur die
+ersten 4 KB der Datei roh ein, ohne Org zu laden. Verschlüsselte Dateien
+(=.gpg=) und Dateien auf anderen Rechnern (Tramp) bleiben beim Dateinamen, sonst
+käme beim Aufbau der Seite eine Passwortabfrage oder eine Verbindung.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start--titel (datei)
+    "Der #+title: der Org-Datei DATEI oder nil."
+    (when (and (string-match-p "\\.org\\'" datei)
+               (not (file-remote-p datei))
+               (file-readable-p datei))
+      (with-temp-buffer
+        (ignore-errors (insert-file-contents-literally datei nil 0 4096))
+        (goto-char (point-min))
+        (let ((case-fold-search t))
+          (when (re-search-forward "^#\\+title:[ \t]*\\(.*[^ \t\n]\\)" nil t)
+            (decode-coding-string (match-string 1) 'utf-8))))))
+
+  (defun my/start--letzte-dateien ()
+    "Die zuletzt geöffneten Dateien ohne Ausgeblendetes, Agenda und Bookmarks."
+    (let ((fest (mapcar #'expand-file-name
+                        (list my/start-agenda-datei my/start-bookmarks-datei)))
+          (ergebnis nil))
+      (catch 'fertig
+        (dolist (datei (bound-and-true-p recentf-list))
+          (let ((voll (expand-file-name datei)))
+            (unless (or (member voll fest)
+                        (member voll ergebnis)
+                        (seq-some (lambda (re) (string-match-p re voll))
+                                  my/start-dateien-ausblenden)
+                        (and (not (file-remote-p voll))
+                             (not (file-exists-p voll))))
+              (push voll ergebnis)
+              (when (>= (length ergebnis) my/start-anzahl-dateien)
+                (throw 'fertig nil))))))
+      (nreverse ergebnis)))
+
+  (defun my/start-letzte-datei ()
+    "Öffnet die zuletzt geöffnete Datei mit der gedrückten Ziffer."
+    (interactive)
+    (let* ((nr (- last-command-event ?0))
+           (datei (nth (1- nr) (my/start--letzte-dateien))))
+      (if datei
+          (find-file datei)
+        (user-error "Keine Datei Nummer %d" nr))))
+
+  (defun my/start--dateien-zeichnen ()
+    (let ((nr 0))
+      (dolist (datei (my/start--letzte-dateien))
+        (setq nr (1+ nr))
+        (let* ((titel (or (my/start--titel datei)
+                          (file-name-nondirectory datei)))
+               (titel (truncate-string-to-width titel 42 nil nil "…")))
+          (insert "    ")
+          (my/start--knopf (number-to-string nr) titel
+                           (lambda () (interactive) (find-file datei))
+                           (abbreviate-file-name datei))
+          (my/start--spalte 52)
+          (insert (propertize (abbreviate-file-name (file-name-directory datei))
+                              'face 'shadow)
+                  "\n")))
+      (when (zerop nr)
+        (insert (propertize "    noch keine\n" 'face 'shadow)))))
+#+end_src
+
+*** Heute und GTD-Zähler
+Die Einträge kommen aus denselben Agenda-Dateien wie im Cockpit: Termine mit
+Uhrzeit, ganztägige Termine (auch Geburtstage und Feiertage), heute geplante
+Aufgaben und alles mit überschrittener Frist oder Planung. Erledigtes fällt
+weg. Höchstens acht Zeilen, der Rest steht im Cockpit.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start--eintrag-text (marker)
+    "Überschrift an MARKER ohne Schlüsselwort, Priorität, Tags und Link-Klammern."
+    (org-link-display-format
+     (org-with-point-at marker (org-get-heading t t t t))))
+
+  (defun my/start--heute-holen ()
+    "Liste von (ZEIT ART TEXT MARKER) für heute, sortiert nach Uhrzeit."
+    (require 'org-agenda)
+    (let* ((datum (calendar-current-date))
+           (heute (calendar-absolute-from-gregorian datum))
+           (org-deadline-warning-days 0)
+           (eintraege nil))
+      (dolist (datei (org-agenda-files))
+        (dolist (e (org-agenda-get-day-entries
+                    datei datum :deadline :scheduled :timestamp :sexp))
+          (let* ((marker (get-text-property 0 'org-marker e))
+                 (zustand (get-text-property 0 'todo-state e))
+                 (typ (get-text-property 0 'type e))
+                 (am (get-text-property 0 'ts-date e))
+                 (art (cond
+                       ((equal typ "past-scheduled") 'ueberfaellig)
+                       ((and (equal typ "deadline") am (< am heute)) 'ueberfaellig)
+                       ((equal typ "deadline") 'frist)
+                       ((equal typ "scheduled") 'geplant)
+                       (t 'termin))))
+            ;; Die Schlüsselwörter (TODO, DONE …) sind pro Org-Puffer
+            ;; eingestellt, deshalb im Puffer des Eintrags nachsehen
+            (unless (with-current-buffer (marker-buffer marker)
+                      (member zustand org-done-keywords))
+              (push (list (get-text-property 0 'time-of-day e)
+                          art
+                          (my/start--eintrag-text marker)
+                          marker)
+                    eintraege)))))
+      ;; Erst mit Uhrzeit (sortiert), dann ganztägige Termine, dann Aufgaben
+      (sort eintraege
+            :key (lambda (e)
+                   (list (if (car e) 0 1)
+                         (or (car e) 0)
+                         (pcase (nth 1 e)
+                           ('termin 0) ('ueberfaellig 1) ('frist 2) (_ 3)))))))
+
+  (defun my/start--heute-und-zaehler-holen ()
+    "Heute und GTD-Zähler neu holen (braucht Org, deshalb im Leerlauf)."
+    (condition-case err
+        (progn
+          (setq my/start--heute (or (my/start--heute-holen) 'leer))
+          (when (fboundp 'my/gtd--zaehlen)
+            (setq my/start--gtd
+                  (list (my/gtd--zaehlen "+inbox/!")
+                        (my/gtd-anzahl my/gtd--ueberfaellig)))))
+      (error (message "Startseite: Agenda nicht lesbar: %s"
+                      (error-message-string err))
+             (setq my/start--heute 'fehler)))
+    (my/start--neu-zeichnen))
+
+  (defun my/start--zum-eintrag (marker)
+    "Springt zum Agenda-Eintrag an MARKER."
+    (when (and (markerp marker) (marker-buffer marker))
+      (pop-to-buffer-same-window (marker-buffer marker))
+      (widen)
+      (goto-char marker)
+      (org-fold-show-context 'agenda)))
+
+  (defun my/start--heute-zeichnen ()
+    (cond
+     ((null my/start--heute)
+      (insert (propertize "    …\n" 'face 'shadow)))
+     ((eq my/start--heute 'fehler)
+      (insert (propertize "    Agenda nicht lesbar (siehe *Messages*)\n" 'face 'shadow)))
+     ((eq my/start--heute 'leer)
+      (insert (propertize "    nichts geplant\n" 'face 'shadow))))
+    (when (consp my/start--heute)
+      (let ((zeilen (seq-take my/start--heute 8)))
+        (dolist (e zeilen)
+          (pcase-let ((`(,zeit ,art ,text ,marker) e))
+            (insert "    "
+                    (cond
+                     (zeit (propertize (format "%02d:%02d" (/ zeit 100) (% zeit 100))
+                                       'face 'bold))
+                     ((string-match-p "Geburtstag\\|Jahrestag" text) "  🎂 ")
+                     (t (pcase art
+                          ('ueberfaellig (propertize "  ⚠  " 'face 'error))
+                          ('frist (propertize "Frist" 'face 'warning))
+                          ('geplant "  ☐  ")
+                          (_ "  ·  "))))
+                    "  ")
+            (my/start--knopf nil (truncate-string-to-width text 70 nil nil "…")
+                             (lambda () (interactive) (my/start--zum-eintrag marker))
+                             "Zum Eintrag springen"
+                             (if (eq art 'ueberfaellig) 'error 'default))
+            (insert "\n")))
+        (when (> (length my/start--heute) 8)
+          (insert (propertize (format "    … und %d weitere im Cockpit\n"
+                                      (- (length my/start--heute) 8))
+                              'face 'shadow)))))
+    ;; Zähler aus dem Cockpit
+    (insert "    ")
+    (my/start--knopf "F12" "GTD-Cockpit" #'my/gtd-cockpit)
+    (my/start--spalte 30)
+    (if my/start--gtd
+        (pcase-let ((`(,eingang ,ueberfaellig) my/start--gtd))
+          (insert "Eingang "
+                  (propertize (number-to-string eingang)
+                              'face (if (> eingang 0) 'warning 'success))
+                  " · überfällig "
+                  (propertize (number-to-string ueberfaellig)
+                              'face (if (> ueberfaellig 0) 'error 'success))))
+      (insert (propertize "…" 'face 'shadow)))
+    (insert "\n"))
+#+end_src
+
+*** Mail und Feeds zählen
+Mail: =mu find= mit derselben Abfrage wie das mu4e-Bookmark, als Prozess im
+Hintergrund (dauert ein paar Millisekunden). Das geht auch, wenn mu4e läuft.
+Findet =mu= nichts, endet es mit einem Fehlercode (bei mu 1.12 ist das 2,
+früher 4) und meldet „No matches“. Daran wird „keine“ erkannt, alles andere
+zeigt „?“.
+
+Feeds: zählt die ungelesenen Artikel in der Elfeed-Datenbank (alle, nicht nur
+die letzten zwei Wochen). Dafür wird Elfeed geladen, aber nicht abgeglichen;
+das Abgleichen macht weiter die Feed-Übersicht.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start--mail-holen ()
+    "Zählt die ungelesenen Mails im Hintergrund."
+    (when (executable-find "mu")
+      (let ((puffer (generate-new-buffer " *start-mail*"))
+            (fehler (generate-new-buffer " *start-mail-fehler*")))
+        (make-process
+         :name "start-mail"
+         :buffer puffer
+         :command (list "mu" "find" "--fields=i" my/start-mail-abfrage)
+         :noquery t
+         :connection-type 'pipe
+         :stderr fehler
+         :sentinel
+         (lambda (proc _)
+           (unless (process-live-p proc)
+             (setq my/start--mail
+                   (cond
+                    ((zerop (process-exit-status proc))
+                     (with-current-buffer puffer
+                       (count-lines (point-min) (point-max))))
+                    ((with-current-buffer fehler
+                       (goto-char (point-min))
+                       (search-forward "No matches" nil t))
+                     0)
+                    (t 'fehler)))
+             (kill-buffer puffer)
+             ;; Der stderr-Puffer gehört zu einer eigenen Pipe, die erst
+             ;; nach dem Hauptprozess endet; kurz danach aufräumen.
+             (run-with-timer 1 nil (lambda ()
+                                     (when (buffer-live-p fehler)
+                                       (kill-buffer fehler))))
+             (my/start--neu-zeichnen)))))))
+
+  (defun my/start--feeds-holen ()
+    "Zählt die ungelesenen Feed-Artikel."
+    (condition-case nil
+        (progn
+          (require 'elfeed)
+          (elfeed-db-ensure)
+          (let ((n 0))
+            (with-elfeed-db-visit (eintrag _feed)
+              (when (memq 'unread (elfeed-entry-tags eintrag))
+                (setq n (1+ n))))
+            (setq my/start--feeds n)))
+      (error (setq my/start--feeds 'fehler)))
+    (my/start--neu-zeichnen))
+#+end_src
+
+*** Wetter
+Eine Abfrage bei Open-Meteo (wie beim Abschnitt „Wetter (biome)“, ohne
+API-Schlüssel), aber direkt mit =url-retrieve=, damit nichts den Start
+aufhält. Höchstens alle 30 Minuten, =g= fragt sofort. Die deutschen
+Bezeichnungen und Symbole kommen aus =biome-grid-wmo-codes=. Ohne Standort in
+=privat.el= fehlt die Zeile.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start--wetter-holen (&optional sofort)
+    "Fragt das Wetter im Hintergrund ab (mit SOFORT auch vor 30 Minuten)."
+    (when (and my/standort-breite my/standort-laenge
+               (or sofort (> (- (float-time) my/start--wetter-zeit) 1800)))
+      (setq my/start--wetter-zeit (float-time))
+      (let ((url-request-method "GET")
+            (adresse
+             (concat "https://api.open-meteo.com/v1/forecast?"
+                     (url-build-query-string
+                      `((latitude ,my/standort-breite)
+                        (longitude ,my/standort-laenge)
+                        (current "temperature_2m,weather_code")
+                        (daily ,(concat "weather_code,temperature_2m_max,"
+                                        "temperature_2m_min,sunrise,sunset,"
+                                        "precipitation_probability_max"))
+                        (timezone "Europe/Berlin")
+                        (forecast_days 2))))))
+        (url-retrieve
+         adresse
+         (lambda (status)
+           (setq my/start--wetter
+                 (or (and (not (plist-get status :error))
+                          (ignore-errors
+                            (goto-char (point-min))
+                            (re-search-forward "\n\n")
+                            ;; Der Puffer enthält rohe Bytes, „°C“ wäre sonst kaputt
+                            (json-parse-string
+                             (decode-coding-string
+                              (buffer-substring-no-properties (point) (point-max))
+                              'utf-8)
+                             :object-type 'alist :array-type 'list)))
+                     'fehler))
+           (kill-buffer (current-buffer))
+           (my/start--neu-zeichnen))
+         nil t t))))
+
+  (defun my/start--wetterlage (code)
+    "Symbol und deutsche Bezeichnung zum WMO-CODE."
+    (let ((eintrag (and (require 'biome nil t)
+                        (boundp 'biome-grid-wmo-codes)
+                        (assq code biome-grid-wmo-codes))))
+      (if eintrag
+          (format "%s %s" (nth 1 eintrag) (nth 2 eintrag))
+        "")))
+
+  (defun my/start--wetter-zeile ()
+    "Die Wetterzeile als Text oder nil."
+    (cond
+     ((not (and my/standort-breite my/standort-laenge)) nil)
+     ((null my/start--wetter) (propertize "Wetter …" 'face 'shadow))
+     ((eq my/start--wetter 'fehler)
+      (propertize "Wetter nicht erreichbar" 'face 'shadow))
+     (t
+      (let* ((jetzt (alist-get 'current my/start--wetter))
+             (tag (alist-get 'daily my/start--wetter))
+             (n (lambda (feld i) (nth i (alist-get feld tag))))
+             (uhr (lambda (s) (if (stringp s) (substring s 11 16) "?"))))
+        (format "%s %s °C · heute %s–%s °C, Regen %s %% · morgen %s %s–%s °C · ☀ %s–%s"
+                (my/start--wetterlage (alist-get 'weather_code jetzt))
+                (round (alist-get 'temperature_2m jetzt))
+                (round (funcall n 'temperature_2m_min 0))
+                (round (funcall n 'temperature_2m_max 0))
+                (or (funcall n 'precipitation_probability_max 0) "?")
+                (car (split-string
+                      (my/start--wetterlage (funcall n 'weather_code 1))))
+                (round (funcall n 'temperature_2m_min 1))
+                (round (funcall n 'temperature_2m_max 1))
+                (funcall uhr (funcall n 'sunrise 0))
+                (funcall uhr (funcall n 'sunset 0)))))))
+#+end_src
+
+*** Git-Status der Repos
+Nutzt den Zwischenspeicher der Modeline (Abschnitt „Git-Status: nicht
+committet / nicht gepusht“). Sobald dort ein neuer Stand ankommt, meldet
+=jan/git-status-geaendert-hook= das, und die Startseite zeichnet sich neu.
+=↓= kennt nur, was =git fetch= geholt hat. Deshalb holt die Startseite bei
+Repos mit FETCH in =my/start-repos= einmal pro Sitzung den Stand vom Server.
+=BatchMode= und =GIT_TERMINAL_PROMPT=0= verhindern, dass dabei eine
+Passwortabfrage hängen bleibt.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start--repos ()
+    "Die Repos aus `my/start-repos', die es hier als Git-Repo gibt."
+    (seq-filter (lambda (r) (file-directory-p (expand-file-name ".git" (car r))))
+                my/start-repos))
+
+  (defun my/start--git-holen ()
+    "Git-Status abfragen, beim ersten Mal vorher git fetch."
+    (dolist (repo (my/start--repos))
+      (let ((wurzel (expand-file-name (car repo))))
+        (if (and (cdr repo) (not my/start--fetch-erledigt))
+            (let ((default-directory wurzel)
+                  (process-environment
+                   (append '("GIT_TERMINAL_PROMPT=0"
+                             "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=5")
+                           process-environment)))
+              (make-process
+               :name "start-git-fetch"
+               :buffer nil
+               :command '("git" "fetch" "--quiet")
+               :noquery t
+               :connection-type 'pipe
+               :stderr (get-buffer-create " *start-git-fetch*")
+               :sentinel (lambda (proc _)
+                           (unless (process-live-p proc)
+                             (jan/git-status-aktualisieren wurzel t)))))
+          (jan/git-status-aktualisieren wurzel t))))
+    (setq my/start--fetch-erledigt t))
+
+  (defun my/start--git-zeichnen ()
+    (let ((repos (my/start--repos)))
+      (if (null repos)
+          (insert (propertize "    keine\n" 'face 'shadow))
+        (dolist (repo repos)
+          (let* ((wurzel (expand-file-name (car repo)))
+                 (stand (gethash wurzel jan/git-status--cache)))
+            (insert "    ")
+            (my/start--knopf nil (abbreviate-file-name (directory-file-name wurzel))
+                             (lambda () (interactive) (magit-status wurzel))
+                             "Magit öffnen")
+            (my/start--spalte 30)
+            (insert
+             (if (null stand)
+                 (propertize "…" 'face 'shadow)
+               (pcase-let ((`(,geaendert ,voraus ,zurueck ,upstream ,_) stand))
+                 (if (and (zerop geaendert) (zerop voraus) (zerop zurueck) upstream)
+                     (propertize "✓ alles committet und gepusht" 'face 'success)
+                   (string-join
+                    (delq nil
+                          (list
+                           (when (> geaendert 0)
+                             (propertize (format "●%d nicht committet" geaendert)
+                                         'face 'warning))
+                           (cond ((not upstream)
+                                  (propertize "↑? kein Upstream" 'face 'error))
+                                 ((> voraus 0)
+                                  (propertize (format "↑%d nicht gepusht" voraus)
+                                              'face 'error)))
+                           (when (> zurueck 0)
+                             (propertize (format "↓%d zum Pullen" zurueck)
+                                         'face 'success))))
+                    " · ")))))
+            (insert "\n"))))))
+
+  (add-hook 'jan/git-status-geaendert-hook #'my/start--neu-zeichnen)
+#+end_src
+
+*** Aufbau der Seite
+#+begin_src emacs-lisp :tangle "init.el"
+  (defun my/start-agenda ()
+    "Öffnet Agenda.org."
+    (interactive)
+    (find-file my/start-agenda-datei))
+
+  (defun my/start-bookmarks ()
+    "Öffnet Bookmarks.org."
+    (interactive)
+    (find-file my/start-bookmarks-datei))
+
+  (defun my/start-handbuch ()
+    "Öffnet Jans Emacs-Handbuch."
+    (interactive)
+    (find-file my/start-handbuch))
+
+  (defun my/start-blogeintrag ()
+    "Neuer Blogeintrag (Capture-Vorlage B)."
+    (interactive)
+    (org-capture nil "B"))
+
+  (defun my/start-termin ()
+    "Neuer Termin (Capture-Vorlage k)."
+    (interactive)
+    (org-capture nil "k"))
+
+  (defun my/start-aufgabe ()
+    "Neue Aufgabe in den Eingangskorb (Capture-Vorlage t)."
+    (interactive)
+    (org-capture nil "t"))
+
+  (defun my/start--zeichnen ()
+    "Füllt den aktuellen Puffer mit der Startseite."
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      ;; Kopf
+      (insert "\n  " (propertize (my/start--datum) 'face 'my/start-kopf))
+      (my/start--spalte 70)
+      (insert (propertize (system-name) 'face 'shadow) "\n")
+      (when-let* ((wetter (my/start--wetter-zeile)))
+        (insert "  ")
+        (my/start--knopf nil wetter #'my/wetter-stuendlich
+                         "Wetter für 48 Stunden" 'default)
+        (insert "\n"))
+
+      (my/start--ueberschrift "Heute")
+      (my/start--heute-zeichnen)
+
+      (my/start--ueberschrift "Dateien")
+      (insert "    ")
+      (my/start--knopf "a" "Agenda.org" #'my/start-agenda)
+      (my/start--spalte 30)
+      (my/start--knopf "b" "Bookmarks.org" #'my/start-bookmarks)
+      (insert "\n")
+
+      (my/start--ueberschrift "Zuletzt geöffnet")
+      (my/start--dateien-zeichnen)
+
+      (my/start--ueberschrift "Neu anlegen")
+      (insert "    ")
+      (my/start--knopf "B" "Blogeintrag" #'my/start-blogeintrag)
+      (insert "   ")
+      (my/start--knopf "k" "Termin" #'my/start-termin)
+      (insert "   ")
+      (my/start--knopf "t" "Aufgabe" #'my/start-aufgabe)
+      (insert "   ")
+      (my/start--knopf "n" "Roam-Notiz" #'org-roam-capture)
+      (insert "\n")
+
+      (my/start--ueberschrift "Öffnen")
+      (insert "    ")
+      (my/start--knopf "m" "Mail" #'mu4e)
+      (my/start--spalte 30)
+      (insert (my/start--zahl my/start--mail "ungelesen") "\n    ")
+      (my/start--knopf "f" "Feeds" #'my/elfeed-uebersicht)
+      (my/start--spalte 30)
+      (insert (my/start--zahl my/start--feeds "ungelesen") "\n    ")
+      (my/start--knopf "s" "Roam-Notiz suchen" #'org-roam-node-find)
+      (insert "\n    ")
+      (my/start--knopf "w" "Wetter (48 Stunden)" #'my/wetter-stuendlich)
+      (insert "\n")
+
+      (my/start--ueberschrift "Repos")
+      (my/start--git-zeichnen)
+
+      ;; Fußzeile
+      (insert "\n  ")
+      (my/start--knopf "c" "Konfiguration" #'open-emacs-config)
+      (insert "   ")
+      (my/start--knopf "h" "Handbuch" #'my/start-handbuch)
+      (insert "   ")
+      (my/start--knopf "g" "Aktualisieren" #'my/start-aktualisieren)
+      (insert "   ")
+      (my/start--knopf "q" "Schließen" #'quit-window)
+      (insert "\n  "
+              (propertize (format "GNU Emacs %s · gestartet in %s"
+                                  emacs-version (emacs-init-time "%.2f s"))
+                          'face 'shadow)
+              "\n")))
+
+  (defun my/start--neu-zeichnen ()
+    "Zeichnet die Startseite neu (gebündelt), wenn es sie gibt.
+  Der Cursor bleibt in jedem Fenster in seiner Zeile und Spalte."
+    ;; Nur wenn sie sichtbar ist: Der Git-Status meldet sich bei jedem
+    ;; Pufferwechsel, und beim Wiederanzeigen zeichnet sie sich ohnehin neu.
+    (when (and (get-buffer my/start-puffername)
+               (get-buffer-window my/start-puffername t))
+      (when (timerp my/start--neu-timer)
+        (cancel-timer my/start--neu-timer))
+      (setq my/start--neu-timer
+            (run-with-timer
+             0.1 nil
+             (lambda ()
+               (when-let* ((puffer (get-buffer my/start-puffername)))
+                 (with-current-buffer puffer
+                   (let ((fenster
+                          (mapcar (lambda (w)
+                                    (with-selected-window w
+                                      (list w (line-number-at-pos) (current-column))))
+                                  (get-buffer-window-list puffer nil t)))
+                         (zeile (line-number-at-pos))
+                         (spalte (current-column)))
+                     (my/start--zeichnen)
+                     (goto-char (point-min))
+                     (forward-line (1- zeile))
+                     (move-to-column spalte)
+                     (dolist (f fenster)
+                       (with-selected-window (nth 0 f)
+                         (goto-char (point-min))
+                         (forward-line (1- (nth 1 f)))
+                         (move-to-column (nth 2 f))))))))))))
+
+  (defun my/start--holen (&optional alles)
+    "Startet die Abfragen. Mit ALLES auch Wetter sofort."
+    (my/start--mail-holen)
+    (my/start--git-holen)
+    (my/start--wetter-holen alles)
+    ;; Org und Elfeed erst im Leerlauf, damit die Seite sofort steht
+    (run-with-idle-timer 0.3 nil
+                         (lambda ()
+                           (my/start--heute-und-zaehler-holen)
+                           (my/start--feeds-holen))))
+
+  (defun my/start-aktualisieren (&rest _)
+    "Fragt alles neu ab und zeichnet die Startseite neu."
+    (interactive)
+    (my/start--holen t)
+    (my/start--neu-zeichnen))
+
+  (defun my/start--angezeigt (_fenster)
+    "Wird die Startseite wieder angezeigt, neu zeichnen und Zähler holen."
+    (my/start--holen)
+    (my/start--neu-zeichnen))
+#+end_src
+
+*** Modus, Tasten und Start
+Beim Start: Ist eine Datei auf der Kommandozeile angegeben, hat Emacs sie
+schon geöffnet, bevor es =initial-buffer-choice= fragt. Dann gibt die Funktion
+diesen Puffer zurück, und es erscheint nur die Datei (sonst teilt Emacs das
+Fenster zwischen Startseite und Datei). Bei =emacsclient -c= ohne Datei fragt
+der Server ebenfalls =initial-buffer-choice=, dort ist noch keine Datei offen.
+#+begin_src emacs-lisp :tangle "init.el"
+  (defvar-keymap my/start-mode-map
+    :doc "Tasten der Startseite."
+    :parent special-mode-map
+    "a" #'my/start-agenda
+    "b" #'my/start-bookmarks
+    "1" #'my/start-letzte-datei
+    "2" #'my/start-letzte-datei
+    "3" #'my/start-letzte-datei
+    "4" #'my/start-letzte-datei
+    "5" #'my/start-letzte-datei
+    "B" #'my/start-blogeintrag
+    "k" #'my/start-termin
+    "t" #'my/start-aufgabe
+    "n" #'org-roam-capture
+    "s" #'org-roam-node-find
+    "m" #'mu4e
+    "f" #'my/elfeed-uebersicht
+    "w" #'my/wetter-stuendlich
+    "c" #'open-emacs-config
+    "h" #'my/start-handbuch
+    "g" #'my/start-aktualisieren
+    "TAB" #'forward-button
+    "<backtab>" #'backward-button)
+
+  (define-derived-mode my/start-mode special-mode "Start"
+    "Meine Startseite."
+    (hl-line-mode 1)
+    (setq-local truncate-lines t
+                revert-buffer-function #'my/start-aktualisieren)
+    (add-hook 'window-buffer-change-functions #'my/start--angezeigt nil t))
+
+  (defun my/start--puffer ()
+    "Puffer der Startseite, bei Bedarf neu angelegt."
+    (or (get-buffer my/start-puffername)
+        (with-current-buffer (get-buffer-create my/start-puffername)
+          (my/start-mode)
+          (my/start--zeichnen)
+          (goto-char (point-min))
+          (my/start--holen)
+          (current-buffer))))
+
+  (defun my/start ()
+    "Zeigt die Startseite."
+    (interactive)
+    (switch-to-buffer (my/start--puffer)))
+
+  (defvar my/start--hochgefahren nil
+    "Nicht-nil, sobald Emacs fertig gestartet ist (dann fragt nur noch der Server).")
+  (add-hook 'emacs-startup-hook (lambda () (setq my/start--hochgefahren t)))
+
+  (defun my/start--beim-start ()
+    "Für `initial-buffer-choice': die Startseite.
+  Beim Start mit einer Datei auf der Kommandozeile deren Puffer."
+    (or (and (not my/start--hochgefahren)
+             (seq-find #'buffer-file-name (buffer-list)))
+        (my/start--puffer)))
+
+  (setq inhibit-startup-screen t
+        initial-buffer-choice #'my/start--beim-start)
+
+  (keymap-global-set "<f5>" #'my/start)
+  (keymap-global-set "C-c h" #'my/start)
+#+end_src
 
 * Übernahmen aus newcomers-presets
 Emacs 31 bringt ein Theme namens ~newcomers-presets~ mit. Es ist kein
