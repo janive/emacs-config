@@ -402,6 +402,7 @@ Startseite (Abschnitt Startseite):
 + eigener Puffer =*Start*= statt Begrüßungsbildschirm, beim Start und bei =emacsclient -c=; =F5= oder =C-c h= holt ihn zurück
 + Heute (Termine, Aufgaben, Geburtstage, GTD-Zähler), Wetterzeile, =Agenda.org= / =Bookmarks.org=, die letzten fünf Dateien mit =#+title:= statt Dateiname, Neu anlegen (Blog, Termin, Aufgabe, Roam-Notiz), Mail und Feeds mit Zahl der ungelesenen, Git-Status der beiden Repos
 + Git-Status: neuer =jan/git-status-geaendert-hook= (Abschnitt „Git-Status: nicht committet / nicht gepusht“)
++ Startseite: einfarbige Symbole vor den Überschriften (◷ ▤ ↺ ✚ ➜ ⎇) und Trennlinien zwischen den Bereichen
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -6055,7 +6056,29 @@ Datei, ohne Startseite daneben.
 #+end_src
 
 *** Darstellung
+Jeder Bereich beginnt mit einem einfarbigen Symbol und seinem Namen, dahinter
+eine dünne Linie bis zum rechten Rand (Spalte 78). Das trennt die Bereiche,
+ohne Platz zu kosten. Die Symbole sind normale Unicode-Zeichen aus Noto Sans
+Symbols bzw. DejaVu (=fonts-noto-core= steht in =debian-pakete.txt=), keine
+Nerd-Font, die nicht auf jedem Rechner installiert ist. Ausgesucht sind nur
+Zeichen, die Emacs nicht als Farb-Emoji zeigt (also z. B. kein ✉ oder ☀).
+
+| Bereich          | Symbol |
+|------------------+--------|
+| Heute            | ◷      |
+| Dateien          | ▤      |
+| Zuletzt geöffnet | ↺      |
+| Neu anlegen      | ✚      |
+| Öffnen           | ➜      |
+| Repos            | ⎇      |
 #+begin_src emacs-lisp :tangle "init.el"
+  (defvar my/start-linie-bis 78
+    "Bis zu dieser Spalte reichen die Trennlinien hinter den Überschriften.")
+
+  (defface my/start-linie
+    '((t :inherit shadow))
+    "Trennlinien der Startseite.")
+
   (defface my/start-ueberschrift
     '((t :inherit (bold font-lock-keyword-face) :height 1.1))
     "Abschnittsüberschriften der Startseite.")
@@ -6080,8 +6103,13 @@ Datei, ohne Startseite daneben.
               (decoded-time-year z)
               (format-time-string "%V"))))
 
-  (defun my/start--ueberschrift (text)
-    (insert "\n  " (propertize text 'face 'my/start-ueberschrift) "\n"))
+  (defun my/start--ueberschrift (symbol text)
+    "Überschrift „SYMBOL  TEXT ────“ mit Linie bis `my/start-linie-bis'."
+    (insert "\n  " (propertize (concat symbol "  " text) 'face 'my/start-ueberschrift)
+            " ")
+    (insert (propertize (make-string (max 3 (- my/start-linie-bis (current-column))) ?─)
+                        'face 'my/start-linie)
+            "\n"))
 
   (defun my/start--taste (taste)
     (propertize (format " %s " taste) 'face 'help-key-binding))
@@ -6548,20 +6576,20 @@ Passwortabfrage hängen bleibt.
                          "Wetter für 48 Stunden" 'default)
         (insert "\n"))
 
-      (my/start--ueberschrift "Heute")
+      (my/start--ueberschrift "◷" "Heute")
       (my/start--heute-zeichnen)
 
-      (my/start--ueberschrift "Dateien")
+      (my/start--ueberschrift "▤" "Dateien")
       (insert "    ")
       (my/start--knopf "a" "Agenda.org" #'my/start-agenda)
       (my/start--spalte 30)
       (my/start--knopf "b" "Bookmarks.org" #'my/start-bookmarks)
       (insert "\n")
 
-      (my/start--ueberschrift "Zuletzt geöffnet")
+      (my/start--ueberschrift "↺" "Zuletzt geöffnet")
       (my/start--dateien-zeichnen)
 
-      (my/start--ueberschrift "Neu anlegen")
+      (my/start--ueberschrift "✚" "Neu anlegen")
       (insert "    ")
       (my/start--knopf "B" "Blogeintrag" #'my/start-blogeintrag)
       (insert "   ")
@@ -6572,7 +6600,7 @@ Passwortabfrage hängen bleibt.
       (my/start--knopf "n" "Roam-Notiz" #'org-roam-capture)
       (insert "\n")
 
-      (my/start--ueberschrift "Öffnen")
+      (my/start--ueberschrift "➜" "Öffnen")
       (insert "    ")
       (my/start--knopf "m" "Mail" #'mu4e)
       (my/start--spalte 30)
@@ -6585,11 +6613,13 @@ Passwortabfrage hängen bleibt.
       (my/start--knopf "w" "Wetter (48 Stunden)" #'my/wetter-stuendlich)
       (insert "\n")
 
-      (my/start--ueberschrift "Repos")
+      (my/start--ueberschrift "⎇" "Repos")
       (my/start--git-zeichnen)
 
-      ;; Fußzeile
-      (insert "\n  ")
+      ;; Fußzeile, mit einer Linie über die ganze Breite abgetrennt
+      (insert "\n  " (propertize (make-string (- my/start-linie-bis 2) ?─)
+                                 'face 'my/start-linie)
+              "\n  ")
       (my/start--knopf "c" "Konfiguration" #'open-emacs-config)
       (insert "   ")
       (my/start--knopf "h" "Handbuch" #'my/start-handbuch)
