@@ -54,7 +54,6 @@
   - [[#marginalia][Marginalia]]
   - [[#themes][Themes]]
   - [[#pakete-für-org-mode][Pakete für Org-Mode]]
-  - [[#denote][Denote]]
   - [[#markdown][Markdown]]
   - [[#programmierung][Programmierung]]
   - [[#magit][Magit]]
@@ -406,6 +405,9 @@ Startseite (Abschnitt Startseite):
 + Startseite: =?= öffnet das Emacs-Hilfe-Menü (=help-for-help=); Emacs-Version und Startzeit ganz unten im Fenster
 + Startseite: Git-Hinweise der Repos (●, ↑, ↓) in normaler Schrift statt gelb/rot
 Org-Roam: =M-x my/org-roam-db-sync-erzwingen= baut die Datenbank komplett neu (wie =C-u M-x org-roam-db-sync=), Abschnitt „Datenbank komplett neu aufbauen“
+** 2026-12-19
+- Denote entfernt (=denote=, =consult-denote=, =denote-search=, Menü =C-c n=, Suchen =C-c s s/d/r=): Die Notizen liegen jetzt in Org-Roam. =C-c s g= durchsucht nur noch =~/emacs/org= und =org-roam=.
+
 * Basis
 ** Performance
 Hier sind einige Performance-Tweaks für Emacs.
@@ -793,68 +795,6 @@ Was die einzelnen Teile machen:
     (keymap-set org-side-tree-mode-map "<f8>" #'delete-window))
 #+end_src
 
-** Denote
-
-#+begin_src emacs-lisp :tangle "init.el"
- (use-package denote
-  :ensure t
-  :hook (dired-mode . denote-dired-mode)
-  :bind
-  ;; Denote-Menü unter C-c n, analog zum Org-Roam-Menü unter C-c r
-  ;; (f/g liegen unten bei consult-denote, s bei denote-search)
-  (("C-c n i" . denote-link-or-create)   ; wie org-roam-node-insert
-   ("C-c n I" . denote-add-links)        ; alle Links per Regexp einfügen
-   ("C-c n l" . denote-backlinks)        ; wie org-roam-buffer-toggle
-   ("C-c n c" . denote)                  ; wie org-roam-capture
-   ("C-c n o" . denote-open-or-create)   ; Notiz öffnen oder neu anlegen
-   ("C-c n r" . denote-rename-file)
-   ("C-c n k" . denote-rename-file-keywords)
-   ("C-c n d" . denote-dired))
-  :config
-  (setq denote-directory (expand-file-name "~/emacs/notes/"))
-
-  ;; Automatically rename Denote buffers when opening them so that
-  ;; instead of their long file name they have, for example, a literal
-  ;; "[D]" followed by the file's title.  Read the doc string of
-  ;; `denote-rename-buffer-format' for how to modify this.
-  (denote-rename-buffer-mode 1))
-#+end_src
-
-#+begin_src emacs-lisp :tangle "init.el"
-(use-package consult-denote
-  :ensure t
-  :bind
-  (("C-c n f" . consult-denote-find)    ; wie org-roam-node-find
-   ("C-c n g" . consult-denote-grep))
-  :config
-  (consult-denote-mode 1))
-#+end_src
-
-#+begin_src emacs-lisp :tangle "init.el"
-(use-package denote-search
-  :ensure t
-  :bind
-  ;; Customize keybindings to your liking
-  (("C-c s s" . denote-search)
-   ("C-c n s" . denote-search)
-   ("C-c s d" . denote-search-marked-dired-files)
-   ("C-c s r" . denote-search-files-referenced-in-region))
-  :custom
-  ;; Disable help string (set it once you learn the commands)
-  ;; (denote-search-help-string "")
-  ;; Display keywords in results buffer
-  (denote-search-format-heading-function #'denote-search-format-heading-with-keywords))
-#+end_src
-
-*** Which-Key-Beschriftung für Denote
-Steht außerhalb von =use-package=, weil =:config= wegen =:bind= erst beim ersten Aufruf läuft.
-#+begin_src emacs-lisp :tangle "init.el"
-(with-eval-after-load 'which-key
-  (which-key-add-keymap-based-replacements global-map
-    "C-c n" "Denote-Menü"
-    "C-c s" "Suche (Denote)"))
-#+end_src
-
 ** Markdown
 Das Paket =markdown-mode= liefert =markdown-mode= (und =gfm-mode= für GitHub-Markdown) mit Syntax-Highlighting, Listen-/Überschriften-Befehlen und Vorschau.
 #+begin_src emacs-lisp :tangle "init.el"
@@ -1027,15 +967,15 @@ Warum so eingestellt:
 Liste (mit Vorschau). Eingrenzen am Anfang der Eingabe: =b SPC= Buffer,
 =f SPC= Dateien, =m SPC= Lesezeichen, =DEL= wieder alles.
 
-| Taste     | Funktion                                                         |
-|-----------+------------------------------------------------------------------|
-| =C-x b=   | Buffer, zuletzt geöffnete Dateien und Lesezeichen                |
-| =C-x C-r= | zuletzt geöffnete Dateien (mit Vorschau)                         |
-| =C-s=     | Suche in der aktuellen Datei                                     |
-| =C-c s g= | Volltextsuche (ripgrep) in =~/emacs/org=, =org-roam= und =notes= |
-| =C-c i=   | Überschriften der Datei                                          |
+| Taste     | Funktion                                                |
+|-----------+---------------------------------------------------------|
+| =C-x b=   | Buffer, zuletzt geöffnete Dateien und Lesezeichen       |
+| =C-x C-r= | zuletzt geöffnete Dateien (mit Vorschau)                |
+| =C-s=     | Suche in der aktuellen Datei                            |
+| =C-c s g= | Volltextsuche (ripgrep) in =~/emacs/org= und =org-roam= |
+| =C-c i=   | Überschriften der Datei                                 |
 #+BEGIN_SRC emacs-lisp :tangle "init.el"
-(defconst my/org-suchordner '("~/emacs/org/" "~/emacs/org-roam/" "~/emacs/notes/")
+(defconst my/org-suchordner '("~/emacs/org/" "~/emacs/org-roam/")
   "Ordner für die Volltextsuche mit C-c s g.")
 
 (defun my/org-volltextsuche ()
@@ -1056,6 +996,13 @@ Liste (mit Vorschau). Eingrenzen am Anfang der Eingabe: =b SPC= Buffer,
          ;; Zeigt alle Überschriften in der Datei an
          ("C-c i" . consult-imenu)))
 #+END_SRC
+
+Which-Key-Beschriftung, außerhalb von =use-package=, weil =:config= wegen =:bind= erst beim ersten Aufruf läuft.
+#+begin_src emacs-lisp :tangle "init.el"
+(with-eval-after-load 'which-key
+  (which-key-add-keymap-based-replacements global-map
+    "C-c s" "Suche"))
+#+end_src
 
 ** htmlize
 #+begin_src emacs-lisp :tangle "init.el"
